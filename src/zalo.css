@@ -1163,6 +1163,12 @@
 .zalo .z-bubble.z-sending { opacity: .75; font-style: italic; }
 .zalo .z-bubble.z-sending::after { content: " ◷"; }
 .zalo .z-log > .z-bubble.z-unconfirmed { border-color: rgba(255, 176, 32, .55); }
+.zalo .z-log > .z-bubble.z-mention-me:not(.mine) { border-color: var(--z-acc-line); box-shadow: inset 3px 0 0 var(--z-acc); }
+.zalo .z-cbox { position: relative; }
+.zalo .sig-mentions { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 20; width: min(300px, 100%); max-height: 280px; overflow: auto; padding: 5px; border-radius: 10px; background: var(--z-surface2); border: 1px solid var(--z-line); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.zalo .sig-mentions button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 8px; border-radius: 7px; text-align: left; color: var(--z-text); font-size: 13px; }
+.zalo .sig-mentions button.on, .zalo .sig-mentions button:hover { background: var(--z-acc-soft); }
+.zalo .sig-mentions .message-portrait { position: static; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 11px; font-weight: 650; font-style: normal; color: #fff; flex: none; }
 .zalo .z-bubble .z-retry { display: block; margin-top: 5px; padding: 3px 8px; border-radius: 6px; background: rgba(255, 176, 32, .14); color: #ffc566; font-size: 11.5px; font-weight: 600; }
 .zalo .z-bubble .z-retry:hover { background: rgba(255, 176, 32, .24); }
 @keyframes z-arrive { from { opacity: 0; transform: translateY(8px) scale(.98); } }

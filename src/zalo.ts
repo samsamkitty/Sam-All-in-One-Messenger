@@ -65,6 +65,7 @@ type SignalItem = Omit<Attachment,"kind"> & {kind:Attachment["kind"]|"file";inde
 export type Message = {
   content?: unknown; quote?: unknown; reactions?:unknown; senderUid?:string; thread_id?:string;
   notice?: string;
+  mentionsMe?: boolean;
   edited?: boolean;
   editable?: boolean;
   sharedLink?: string;
@@ -672,11 +673,16 @@ export class NativeChatView {
       this.input.onblur = () => this.pauseTyping();
     }
     this.input.onkeydown = (e) => {
+      if (this.mentionBox && this.mentionKey(e)) return;
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         void this.send(false);
       }
     };
+    if (platform === "signal") {
+      this.input.addEventListener("input", () => void this.suggestMentions());
+      this.input.addEventListener("blur", () => window.setTimeout(() => this.closeMentions(), 150));
+    }
     this.get(".z-error").onclick = () => (this.get(".z-error").hidden = true);
     void this.start();
   }
@@ -1796,6 +1802,8 @@ export class NativeChatView {
     const prevId = this.current;
     this.closeDirectory?.();
     this.extra?.switchChat();
+    this.mentions = [];
+    this.closeMentions();
     this.historyVersion++;
     this.hasOlder=false;
     this.paging=undefined;
@@ -2051,6 +2059,7 @@ export class NativeChatView {
       }
       const bubble = node("div", mine ? "z-bubble mine" : "z-bubble", "");
       bubble.dataset.time = String(m.ts);
+      if (m.mentionsMe) bubble.classList.add("z-mention-me");
       if (m.media) bubble.dataset.media = m.media.kind;
       if (!mine && !m.album) {
         const sender = conversation?.group ? m.sender : conversation?.name || m.sender;
@@ -4553,6 +4562,88 @@ export class NativeChatView {
   }
 
   /** Pending bubbles of the open chat; drops those whose real message has arrived. */
+  private mentions: {id: string; name: string}[] = [];
+  private mentionMembers = new Map<string, {id: string; name: string}[]>();
+  private mentionBox?: HTMLElement;
+  private mentionIndex = 0;
+  private mentionPick?: (i: number) => void;
+
+  private closeMentions() {
+    this.mentionBox?.remove();
+    this.mentionBox = undefined;
+    this.mentionPick = undefined;
+  }
+  /** Arrow keys, Enter/Tab and Esc while the member list is open. */
+  private mentionKey(e: KeyboardEvent) {
+    const items = this.mentionBox!.querySelectorAll<HTMLButtonElement>("button");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      this.mentionIndex = (this.mentionIndex + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+      items.forEach((b, i) => b.classList.toggle("on", i === this.mentionIndex));
+    } else if ((e.key === "Enter" || e.key === "Tab") && !e.isComposing) {
+      this.mentionPick?.(this.mentionIndex);
+    } else if (e.key === "Escape") {
+      this.closeMentions();
+    } else return false;
+    e.preventDefault();
+    return true;
+  }
+  /** Signal group: typing "@" lists members to tag. */
+  private async suggestMentions() {
+    const t = this.threads.find(x => x.id === this.current);
+    const before = this.input.value.slice(0, this.input.selectionStart);
+    const match = /(?:^|\s)@([^\s@]{0,30})$/.exec(before);
+    if (!t?.group || !match) return this.closeMentions();
+    const id = t.id;
+    let members = this.mentionMembers.get(id);
+    if (!members) {
+      const info = await this.call<{members: {id: string; name: string; isMe: boolean}[]}>("signalGroupMembers", { id }).catch(() => null);
+      members = (info?.members || []).filter(x => !x.isMe).map(x => ({ id: x.id, name: x.name }));
+      this.mentionMembers.set(id, members);
+      if (this.current !== id) return;
+    }
+    const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
+    const query = fold(match[1]);
+    const list = members.filter(x => fold(x.name).includes(query)).slice(0, 8);
+    if (!list.length) return this.closeMentions();
+    const at = before.length - match[1].length - 1;
+    const box = node("div", "sig-mentions", "");
+    box.setAttribute("role", "listbox");
+    this.mentionIndex = 0;
+    list.forEach((who, i) => {
+      const b = node("button", i === 0 ? "on" : "", "");
+      b.type = "button";
+      b.setAttribute("role", "option");
+      b.append(node("i", "message-portrait " + this.tint(who.name), Array.from(who.name)[0]?.toUpperCase() || "?"), node("span", "", who.name));
+      b.onpointerdown = e => { e.preventDefault(); this.mentionPick?.(i); };
+      box.append(b);
+    });
+    this.closeMentions();
+    this.mentionPick = (i: number) => {
+      const who = list[i];
+      this.input.setRangeText("@" + who.name + " ", at, this.input.selectionStart, "end");
+      if (!this.mentions.some(m => m.id === who.id)) this.mentions.push(who);
+      this.closeMentions();
+      this.input.focus();
+    };
+    this.mentionBox = box;
+    this.get(".z-cbox").append(box);
+  }
+  /** Turn tracked "@Name" tokens into Signal placeholders with UTF-16 offsets. */
+  private encodeMentions(text: string) {
+    const tags = [...this.mentions].sort((a, b) => b.name.length - a.name.length);
+    const mentions: {start: number; aci: string}[] = [];
+    let body = "";
+    for (let i = 0; i < text.length;) {
+      const tag = text[i] === "@" ? tags.find(t => text.startsWith("@" + t.name, i)) : undefined;
+      if (tag) {
+        mentions.push({ start: body.length, aci: tag.id });
+        body += "\uFFFC";
+        i += tag.name.length + 1;
+      } else body += text[i++];
+    }
+    return { body, mentions };
+  }
+  /** Pending bubbles of the open chat; drops those whose real message has arrived. */
   private pendingBubbles() {
     const sent = new Set(this.messages.filter(m => m.from === "me").map(m => m.ts));
     const out: HTMLElement[] = [];
@@ -4563,7 +4654,7 @@ export class NativeChatView {
     return out;
   }
   /** Signal text send. One timestamp per message, reused by every retry. */
-  private async signalSend(id: string, text: string, detail: object) {
+  private async signalSend(id: string, text: string, body: string, detail: object) {
     const ts = Date.now();
     const el = node("div", "z-bubble mine z-sending", "");
     el.append(node("p", "", text), node("small", "", this.clock(ts)));
@@ -4577,7 +4668,7 @@ export class NativeChatView {
       el.querySelector(".z-retry")?.remove();
       el.classList.replace("z-unconfirmed", "z-sending");
       try {
-        await this.call("send", { id, text, detail: {...detail, ts} });
+        await this.call("send", { id, text: body, detail: {...detail, ts} });
         // The refresh swaps in the real message; this is only a fallback.
         window.setTimeout(() => { if (this.sending.delete(el)) el.remove(); }, 15000);
         void this.refresh(false);
@@ -4648,12 +4739,15 @@ export class NativeChatView {
     }
     if (!file) { this.pauseTyping(); this.input.value = ""; }
     if (!file && this.platform === "signal") {
+      const tagged = this.mentions;
+      const { body, mentions } = this.encodeMentions(text);
+      this.mentions = [];
       try {
-        await this.signalSend(id, text, detail ?? {});
+        await this.signalSend(id, text, body, mentions.length ? {...detail, mentions} : detail ?? {});
         if (replyTarget && replyTarget === this.replyTarget) this.setReply();
       } catch (e) {
         if (this.ready) {
-          if (id === this.current) this.input.value = text + this.input.value;
+          if (id === this.current) { this.input.value = text + this.input.value; this.mentions = tagged; }
           else this.drafts.set(id, text + (this.drafts.get(id) || ""));
         }
         this.error(e);

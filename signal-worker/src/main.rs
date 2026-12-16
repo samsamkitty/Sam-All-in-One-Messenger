@@ -5,7 +5,7 @@ use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures::{StreamExt, channel::oneshot};
 use presage::proto::{
-    EditMessage, TypingMessage,
+    BodyRange, EditMessage, TypingMessage, body_range,
     data_message::{
         Delete, PinMessage, PollCreate, PollTerminate, PollVote, Quote, Reaction, Sticker,
         UnpinMessage, pin_message,
@@ -96,7 +96,9 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
     d.quote = quote(m, t, detail).await;
     let caption = q["text"].as_str().filter(|s| !s.trim().is_empty());
     if q["op"] == "send" {
-        d.body = Some(caption.ok_or_else(|| user("Tin nhắn trống"))?.into());
+        let body = caption.ok_or_else(|| user("Tin nhắn trống"))?;
+        d.body_ranges = mention_ranges(body, &detail["mentions"]);
+        d.body = Some(body.into());
         return deliver_with_retry(m, t, d, ts).await;
     }
     let paths: Vec<PathBuf> = match q["paths"].as_array() {
@@ -498,6 +500,76 @@ fn data(c: &Content) -> Option<&DataMessage> {
     };
     Some(d)
 }
+/// `@` mentions from the UI: one U+FFFC per mention at a UTF-16 offset.
+fn mention_ranges(body: &str, list: &Value) -> Vec<BodyRange> {
+    let units: Vec<u16> = body.encode_utf16().collect();
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .take(50)
+        .filter_map(|m| {
+            let start = m["start"].as_u64()? as usize;
+            let aci = m["aci"].as_str()?;
+            let ServiceId::Aci(_) = ServiceId::parse_from_service_id_string(aci)? else {
+                return None;
+            };
+            (units.get(start) == Some(&0xFFFC)).then(|| BodyRange {
+                start: Some(start as u32),
+                length: Some(1),
+                associated_value: Some(body_range::AssociatedValue::MentionAci(aci.to_owned())),
+            })
+        })
+        .collect()
+}
+
+fn mention_aci(r: &BodyRange) -> Option<String> {
+    match r.associated_value.as_ref()? {
+        body_range::AssociatedValue::MentionAci(a) => Some(a.to_lowercase()),
+        body_range::AssociatedValue::MentionAciBinary(b) => {
+            uuid::Uuid::from_slice(b).ok().map(|u| u.to_string())
+        }
+        _ => None,
+    }
+}
+
+/// Replace each mention placeholder with `@Name` (or `@Bạn` for me).
+fn resolve_mentions(body: &str, ranges: &[BodyRange], names: &HashMap<String, String>, me: &str) -> String {
+    let mut spans: Vec<(usize, usize, String)> = ranges
+        .iter()
+        .filter_map(|r| Some((r.start? as usize, r.length? as usize, mention_aci(r)?)))
+        .collect();
+    if spans.is_empty() {
+        return body.to_owned();
+    }
+    spans.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut units: Vec<u16> = body.encode_utf16().collect();
+    for (start, len, aci) in spans {
+        if len == 0 || start + len > units.len() {
+            continue;
+        }
+        let name = if aci == me {
+            "Bạn".to_owned()
+        } else {
+            names.get(&aci).cloned().unwrap_or_else(|| aci.chars().take(8).collect())
+        };
+        units.splice(start..start + len, format!("@{name}").encode_utf16());
+    }
+    String::from_utf16_lossy(&units)
+}
+
+fn named_text(c: &Content, names: &HashMap<String, String>, me: &ServiceId) -> Option<String> {
+    let body = text(c)?;
+    Some(match data(c) {
+        Some(d) => resolve_mentions(&body, &d.body_ranges, names, &me.service_id_string()),
+        None => body,
+    })
+}
+
+fn mentions_me(c: &Content, me: &ServiceId) -> bool {
+    let me = me.service_id_string();
+    data(c).is_some_and(|d| d.body_ranges.iter().any(|r| mention_aci(r).as_deref() == Some(me.as_str())))
+}
+
 fn text(c: &Content) -> Option<String> {
     let d = data(c)?;
     if d.is_view_once.unwrap_or(false) {
@@ -733,7 +805,7 @@ impl Inbox {
                 let mut last = String::new();
                 let mut ts = 0;
                 for (c, _) in self.page(store, t, i64::MAX as u64, 10).await? {
-                    if let Some(s) = text(&c) {
+                    if let Some(s) = named_text(&c, &self.names, &self.me) {
                         last = s.chars().take(140).collect();
                         ts = c.timestamp();
                         break;
@@ -830,7 +902,7 @@ impl Inbox {
                         );
                     }
                 }
-                let Some(body) = text(&c) else { continue };
+                let Some(body) = named_text(&c, &self.names, &self.me) else { continue };
                 let id = c.metadata.sender.service_id_string();
                 let mine = c.metadata.sender == self.me
                     || matches!(c.body, ContentBody::SynchronizeMessage(_));
@@ -858,7 +930,7 @@ impl Inbox {
                 } else {
                     0
                 };
-                rows.push(json!({"editable":editable,"edited":edited,"signal":signal,"reply":reply,"pinned":false,"reactions":Value::Null,"from":if mine{"me"}else{&id},"sender":self.names.get(&id).unwrap_or(&id),"ts":c.timestamp(),"text":body,"msg_type":"text","delivered":st>=1,"seen":st>=2}));
+                rows.push(json!({"editable":editable,"edited":edited,"signal":signal,"reply":reply,"pinned":false,"reactions":Value::Null,"from":if mine{"me"}else{&id},"sender":self.names.get(&id).unwrap_or(&id),"ts":c.timestamp(),"text":body,"mentionsMe":mentions_me(&c,&self.me),"msg_type":"text","delivered":st>=1,"seen":st>=2}));
                 if rows.len() == 60 {
                     break;
                 }
@@ -954,7 +1026,7 @@ impl Inbox {
                 scanned += 1;
                 progress = true;
                 cursor = cursor.min(row_time(&c));
-                if let Some(body) = text(&c) {
+                if let Some(body) = named_text(&c, &self.names, &self.me) {
                     if body.to_lowercase().contains(&needle) {
                         out.push(json!({"ts": c.timestamp(), "text": body}));
                         if out.len() >= 100 {
@@ -1836,6 +1908,20 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mentions_round_trip_with_names() {
+        let aci = "11111111-2222-4333-8444-555555555555";
+        let me = "99999999-2222-4333-8444-555555555555";
+        let body = "Chào \u{FFFC} và \u{FFFC} 👋";
+        let list = json!([{"start":5,"aci":aci},{"start":10,"aci":me},{"start":0,"aci":aci},{"start":5,"aci":"not-an-aci"}]);
+        let ranges = mention_ranges(body, &list);
+        // Only offsets that hold a placeholder and carry a valid ACI are kept.
+        assert_eq!(ranges.len(), 2);
+        let names = HashMap::from([(aci.to_owned(), "Minh Khôi".to_owned())]);
+        assert_eq!(resolve_mentions(body, &ranges, &names, me), "Chào @Minh Khôi và @Bạn 👋");
+        assert_eq!(resolve_mentions("không tag", &[], &names, me), "không tag");
+    }
 
     #[test]
     fn retries_reuse_client_timestamp_within_window() {
