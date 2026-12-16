@@ -5,11 +5,14 @@
 <br />
 <br />
 
-[![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-AIO)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.2_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-AIO/releases/download/v0.2.2/Sam-AIO_0.2.2_aarch64.dmg)
+[![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-AIO/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
 [![RustSec](https://img.shields.io/badge/cargo_audit-0_advisories-1F7A4D?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](#-mô-hình-bảo-mật)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL--3.0-5E8BFF?style=for-the-badge&labelColor=181C23)](LICENSE)
+
+<p><b>🇻🇳 Tiếng Việt</b> &nbsp;|&nbsp; <a href="README.en.md">🇺🇸 English</a></p>
 
 <h3>Một cửa sổ. Sáu nền tảng chat. Không Electron. Không rò rỉ.</h3>
 
@@ -145,38 +148,9 @@ Dữ liệu nằm ngoài gói ứng dụng (`~/Library/Application Support/com.s
 
 ## 🏗 Kiến trúc
 
-```mermaid
-flowchart LR
-  subgraph Untrusted["🌐 Không tin cậy · không có IPC"]
-    Web["Messenger · ChatGPT · Gemini<br/>DeepSeek · Drive (chat_*)"]
-  end
-
-  subgraph UI["🖥 Shell UI · TypeScript + Vite · CSP"]
-    Shell["main.ts · rail · inbox · notes"]
-    Chat["zalo.ts · telegram_media.ts"]
-    Extra["qqmail.ts · sam_tools.ts"]
-  end
-
-  subgraph Core["🦀 Rust Core · Tauri v2"]
-    Guard{{"shell() guard<br/>label + origin"}}
-    Vault["vault.rs · db.rs · local_key.rs"]
-    Zalo["zalo.rs → zalux"]
-    TG["telegram.rs → grammers"]
-    WA["whatsapp.rs → wa-rs"]
-    Sys["clip.rs · tools.rs · path grants"]
-  end
-
-  subgraph Workers["⚙ Sidecar workers"]
-    Sig["sam-signal<br/>presage + libsignal"]
-    QQ["qqmail-cli"]
-  end
-
-  Web -. "bị chặn" .-> Guard
-  UI <-->|IPC| Guard
-  Guard --> Vault & Zalo & TG & WA & Sys
-  Guard <-->|"stdio JSON"| Sig
-  Guard <-->|"JSON v1"| QQ
-```
+<div align="center">
+  <img src="assets/architecture.svg" alt="Kiến trúc bảo mật và lõi Rust của Sam-AIO" width="100%" />
+</div>
 
 - **Frontend tối giản** — chỉ 2 thư viện runtime (`lottie-web` cho sticker, `qrcode`).
 - **Signal là sidecar riêng** — `presage` và SQLCipher của app cần hai bản `libsqlite3-sys` khác nhau, nên Signal chạy ở tiến trình con, nói chuyện qua `stdio` JSON.
@@ -186,7 +160,7 @@ flowchart LR
 
 ## 📦 Cài đặt
 
-1. Tải `Sam-AIO_0.2.2_aarch64.dmg` tại mục [**Releases**](https://github.com/samsamkitty/Sam-AIO/releases/latest) (Apple Silicon, macOS 12+).
+1. Tải trực tiếp [**Sam-AIO_0.2.2_aarch64.dmg**](https://github.com/samsamkitty/Sam-AIO/releases/download/v0.2.2/Sam-AIO_0.2.2_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-AIO/releases/latest) (Apple Silicon, macOS 12+).
 2. Mở `.dmg`, kéo **Sam-AIO.app** vào **Applications**.
 
 > [!TIP]
@@ -216,7 +190,7 @@ npm run tauri dev                      # chạy dev
 
 npx tsc --noEmit -p . && npm run build # kiểm tra frontend
 (cd src-tauri && cargo test)           # 48 test backend
-(cd signal-worker && cargo test)       # 13 test Signal
+(cd signal-worker && cargo test)       # 14 test Signal
 (cd src-tauri && cargo audit)          # quét lỗ hổng thư viện
 
 npm run tauri build                    # xuất .app + .dmg (LTO + strip)
@@ -229,7 +203,10 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 ```text
 .
-├── assets/banner.svg
+├── assets/
+│   ├── banner.svg
+│   ├── architecture.svg
+│   └── architecture.en.svg
 ├── index.html
 ├── src/                    # Frontend TypeScript + CSS
 │   ├── main.ts             # rail, hồ sơ, hộp thư chung, ghi chú

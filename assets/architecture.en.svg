@@ -1,0 +1,493 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#05070B"/>
+      <stop offset="50%" stop-color="#0B101A"/>
+      <stop offset="100%" stop-color="#060911"/>
+    </linearGradient>
+
+    <radialGradient id="glowCenter" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(635 326) rotate(12) scale(430 320)">
+      <stop offset="0%" stop-color="#5E8BFF" stop-opacity="0.24"/>
+      <stop offset="60%" stop-color="#3B5BDB" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#3B5BDB" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowUI" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(178 215) scale(260 190)">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowDanger" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(215 495) scale(240 150)">
+      <stop offset="0%" stop-color="#F43F5E" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#F43F5E" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowWorkers" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1062 325) scale(250 250)">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#818CF8" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="monolithTop" x1="396" y1="74" x2="880" y2="576" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#162033" stop-opacity="0.97"/>
+      <stop offset="50%" stop-color="#0E1524" stop-opacity="0.97"/>
+      <stop offset="100%" stop-color="#0A0F19" stop-opacity="0.99"/>
+    </linearGradient>
+    <linearGradient id="uiTop" x1="36" y1="86" x2="300" y2="358" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#132438" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0A1320" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="waferGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E304A" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#0F1828" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="dangerTop" x1="36" y1="410" x2="300" y2="576" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#27121C" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#130A0F" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="bladeGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1A2438" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#0F1624" stop-opacity="0.99"/>
+    </linearGradient>
+    <linearGradient id="guardGrad" x1="422" y1="262" x2="532" y2="386" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="45%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="glassSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="diagSheen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shieldPane" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FB7185" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#E11D48" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#881337" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="workerSig" x1="966" y1="126" x2="1166" y2="306" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A2440"/>
+      <stop offset="100%" stop-color="#0E1426"/>
+    </linearGradient>
+    <linearGradient id="workerQQ" x1="966" y1="364" x2="1166" y2="528" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#231B38"/>
+      <stop offset="100%" stop-color="#110E1E"/>
+    </linearGradient>
+    <linearGradient id="ipcBeam" x1="296" y1="226" x2="420" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#5E8BFF"/>
+    </linearGradient>
+    <linearGradient id="sigBeam" x1="876" y1="252" x2="964" y2="218" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5E8BFF"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="qqBeam" x1="876" y1="418" x2="964" y2="446" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A78BFA"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="cardEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+    </linearGradient>
+
+    <filter id="softBlur" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="11"/>
+    </filter>
+    <filter id="microBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5"/>
+    </filter>
+    <filter id="neonGlow" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="4.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="outerClip">
+      <rect x="0" y="0" width="1200" height="680" rx="18"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#outerClip)">
+    <!-- Deep Obsidian Space Canvas -->
+    <rect width="1200" height="680" fill="url(#bg)"/>
+    <g><line x1="-1000.0" y1="680" x2="120.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-920.0" y1="680" x2="144.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-840.0" y1="680" x2="168.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-760.0" y1="680" x2="192.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-680.0" y1="680" x2="216.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-600.0" y1="680" x2="240.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-520.0" y1="680" x2="264.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-440.0" y1="680" x2="288.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-360.0" y1="680" x2="312.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-280.0" y1="680" x2="336.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-200.0" y1="680" x2="360.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-120.0" y1="680" x2="384.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="-40.0" y1="680" x2="408.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="40.0" y1="680" x2="432.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="120.0" y1="680" x2="456.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="200.0" y1="680" x2="480.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="280.0" y1="680" x2="504.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="360.0" y1="680" x2="528.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="440.0" y1="680" x2="552.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="520.0" y1="680" x2="576.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="600.0" y1="680" x2="600.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="680.0" y1="680" x2="624.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="760.0" y1="680" x2="648.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="840.0" y1="680" x2="672.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="920.0" y1="680" x2="696.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="1000.0" y1="680" x2="720.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="1080.0" y1="680" x2="744.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="1160.0" y1="680" x2="768.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="1240.0" y1="680" x2="792.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="1320.0" y1="680" x2="816.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="1400.0" y1="680" x2="840.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="1480.0" y1="680" x2="864.0" y2="95" stroke="#5E8BFF" stroke-opacity="0.065" stroke-width="1"/><line x1="0" y1="130.5" x2="1200" y2="130.5" stroke="#5E8BFF" stroke-opacity="0.022" stroke-width="1"/><line x1="0" y1="158.8" x2="1200" y2="158.8" stroke="#5E8BFF" stroke-opacity="0.024" stroke-width="1"/><line x1="0" y1="195.5" x2="1200" y2="195.5" stroke="#5E8BFF" stroke-opacity="0.028" stroke-width="1"/><line x1="0" y1="238.9" x2="1200" y2="238.9" stroke="#5E8BFF" stroke-opacity="0.032" stroke-width="1"/><line x1="0" y1="288.1" x2="1200" y2="288.1" stroke="#5E8BFF" stroke-opacity="0.037" stroke-width="1"/><line x1="0" y1="342.6" x2="1200" y2="342.6" stroke="#5E8BFF" stroke-opacity="0.042" stroke-width="1"/><line x1="0" y1="401.8" x2="1200" y2="401.8" stroke="#5E8BFF" stroke-opacity="0.048" stroke-width="1"/><line x1="0" y1="465.4" x2="1200" y2="465.4" stroke="#5E8BFF" stroke-opacity="0.054" stroke-width="1"/><line x1="0" y1="533.1" x2="1200" y2="533.1" stroke="#5E8BFF" stroke-opacity="0.061" stroke-width="1"/><line x1="0" y1="604.7" x2="1200" y2="604.7" stroke="#5E8BFF" stroke-opacity="0.068" stroke-width="1"/><line x1="0" y1="680.0" x2="1200" y2="680.0" stroke="#5E8BFF" stroke-opacity="0.075" stroke-width="1"/></g>
+    <rect width="1200" height="680" fill="url(#glowCenter)"/>
+    <rect width="1200" height="680" fill="url(#glowUI)"/>
+    <rect width="1200" height="680" fill="url(#glowDanger)"/>
+    <rect width="1200" height="680" fill="url(#glowWorkers)"/>
+    <rect x="0.75" y="0.75" width="1198.5" height="678.5" rx="17.25" stroke="url(#cardEdge)" stroke-width="1.5"/>
+
+    <!-- Top Header Strip -->
+    <g transform="translate(36, 25)">
+      <circle cx="8" cy="10" r="4.2" fill="#5E8BFF" filter="url(#neonGlow)"/>
+      <text x="22" y="14.5" fill="#F1F5F9" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="14" font-weight="700" letter-spacing="0.5">SECURITY ARCHITECTURE &amp; RUST CORE · SAM-AIO</text>
+      <text x="1128" y="14.5" text-anchor="end" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5">TAURI v2 · ZERO ELECTRON · STRICT IPC BOUNDARY</text>
+    </g>
+    <line x1="36" y1="54" x2="1164" y2="54" stroke="#FFFFFF" stroke-opacity="0.07"/>
+
+    <!-- Abstract 3D Floating Orbital Rings & Isometric Energy Stage behind Monolith -->
+    
+    <g>
+      <polygon points="396,582 636,618 636,630 396,594" fill="#0C1838" fill-opacity="0.7" stroke="#60A5FA" stroke-opacity="0.3" stroke-width="0.9"/>
+      <polygon points="876,582 636,618 636,630 876,594" fill="#050811" fill-opacity="0.85" stroke="#60A5FA" stroke-opacity="0.25" stroke-width="0.9"/>
+      <polygon points="636,546 876,582 636,618 396,582" fill="#1E3A8A" fill-opacity="0.45" stroke="#60A5FA" stroke-opacity="0.55" stroke-width="1.1"/>
+    </g>
+    <ellipse cx="636" cy="326" rx="295" ry="120" transform="rotate(-14 636 326)" stroke="#5E8BFF" stroke-opacity="0.18" stroke-width="1.3" stroke-dasharray="7 9"/>
+    <ellipse cx="636" cy="326" rx="330" ry="152" transform="rotate(11 636 326)" stroke="#22D3EE" stroke-opacity="0.11" stroke-width="1"/>
+    <!-- Floating Ambient Isometric Cubes -->
+    
+    <g opacity="0.55">
+      <ellipse cx="350.0" cy="105.0" rx="10.9" ry="3.1" fill="#000000" fill-opacity="0.6" filter="url(#microBlur)"/>
+      <polygon points="337.9,75.0 350.0,82.0 350.0,96.0 337.9,89.0" fill="#0369A1" stroke="rgba(125,211,252,0.55)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="362.1,75.0 350.0,82.0 350.0,96.0 362.1,89.0" fill="#0C4A6E" stroke="rgba(125,211,252,0.55)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="350.0,68.0 362.1,75.0 350.0,82.0 337.9,75.0" fill="#38BDF8" stroke="rgba(125,211,252,0.55)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+    <g opacity="0.52">
+      <ellipse cx="912.0" cy="117.0" rx="12.5" ry="3.6" fill="#000000" fill-opacity="0.6" filter="url(#microBlur)"/>
+      <polygon points="898.1,84.0 912.0,92.0 912.0,108.0 898.1,100.0" fill="#3730A3" stroke="rgba(165,180,252,0.55)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="925.9,84.0 912.0,92.0 912.0,108.0 925.9,100.0" fill="#1E1B4B" stroke="rgba(165,180,252,0.55)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="912.0,76.0 925.9,84.0 912.0,92.0 898.1,84.0" fill="#818CF8" stroke="rgba(165,180,252,0.55)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+    <g opacity="0.48">
+      <ellipse cx="342.0" cy="599.0" rx="9.4" ry="2.7" fill="#000000" fill-opacity="0.6" filter="url(#microBlur)"/>
+      <polygon points="331.6,572.0 342.0,578.0 342.0,590.0 331.6,584.0" fill="#9F1239" stroke="rgba(253,164,175,0.5)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="352.4,572.0 342.0,578.0 342.0,590.0 352.4,584.0" fill="#4C0519" stroke="rgba(253,164,175,0.5)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="342.0,566.0 352.4,572.0 342.0,578.0 331.6,572.0" fill="#F43F5E" stroke="rgba(253,164,175,0.5)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+    <g opacity="0.5">
+      <ellipse cx="924.0" cy="585.0" rx="10.9" ry="3.1" fill="#000000" fill-opacity="0.6" filter="url(#microBlur)"/>
+      <polygon points="911.9,555.0 924.0,562.0 924.0,576.0 911.9,569.0" fill="#047857" stroke="rgba(110,231,183,0.5)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="936.1,555.0 924.0,562.0 924.0,576.0 936.1,569.0" fill="#064E3B" stroke="rgba(110,231,183,0.5)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="924.0,548.0 936.1,555.0 924.0,562.0 911.9,555.0" fill="#34D399" stroke="rgba(110,231,183,0.5)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+    <g opacity="0.45">
+      
+      <polygon points="1153.3,337.0 1162.0,342.0 1162.0,352.0 1153.3,347.0" fill="#1D4ED8" stroke="rgba(147,197,253,0.5)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="1170.7,337.0 1162.0,342.0 1162.0,352.0 1170.7,347.0" fill="#172554" stroke="rgba(147,197,253,0.5)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="1162.0,332.0 1170.7,337.0 1162.0,342.0 1153.3,337.0" fill="#60A5FA" stroke="rgba(147,197,253,0.5)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+    <g opacity="0.4">
+      
+      <polygon points="14.2,381.5 22.0,386.0 22.0,395.0 14.2,390.5" fill="#0E7490" stroke="rgba(165,243,252,0.45)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="29.8,381.5 22.0,386.0 22.0,395.0 29.8,390.5" fill="#164E63" stroke="rgba(165,243,252,0.45)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="22.0,377.0 29.8,381.5 22.0,386.0 14.2,381.5" fill="#22D3EE" stroke="rgba(165,243,252,0.45)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+
+    <!-- ==================== 1. LEFT-TOP: SHELL UI (3D GLASS STACK) ==================== -->
+    
+    <g>
+      <!-- Deep volumetric floor shadow -->
+      <rect x="53" y="113" width="260" height="272" rx="17" fill="#000000" fill-opacity="0.72" filter="url(#softBlur)"/>
+      <!-- Base glow reflection underneath slab -->
+      <rect x="45" y="103" width="260" height="272" rx="15" fill="#22D3EE" fill-opacity="0.08" filter="url(#softBlur)"/>
+      <!-- Bottom-most extruded 3D chassis -->
+      <rect x="45" y="99" width="260" height="272" rx="14" fill="#07111F" stroke="#22D3EE" stroke-opacity="0.22" stroke-width="1"/>
+      <!-- Mid translucent glass stratum -->
+      <rect x="39.7" y="92.8" width="260" height="272" rx="14" fill="#0C192C" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+      <!-- Top polished glass surface -->
+      <rect x="34" y="86" width="260" height="272" rx="14" fill="url(#uiTop)" stroke="rgba(34,211,238,0.48)" stroke-width="1.35"/>
+      <!-- Diagonal 3D glass sheen -->
+      <path d="M 48 87 L 195.2 87 L 117.2 200.2 L 35 200.2 L 35 100 Q 35 87 48 87 Z" fill="url(#diagSheen)" opacity="0.35"/>
+      <!-- Crisp top & left specular edge -->
+      <line x1="48" y1="87" x2="280" y2="87" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.2"/>
+      <line x1="35" y1="100" x2="35" y2="235.6" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    </g>
+    <g>
+      <rect x="49" y="102" width="230" height="24" rx="7" fill="#22D3EE" fill-opacity="0.13" stroke="#22D3EE" stroke-opacity="0.38"/>
+      <circle cx="63" cy="114" r="3.5" fill="#22D3EE"/>
+      <text x="75" y="118" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" font-weight="700">SHELL UI · TS + VITE · CSP</text>
+
+      <!-- 3D Stacked Glass Wafers -->
+      <rect x="55" y="146" width="224" height="54" rx="10" fill="#04070D" fill-opacity="0.78"/>
+      <rect x="49" y="140" width="224" height="54" rx="10" fill="url(#waferGrad)" stroke="#38BDF8" stroke-opacity="0.4"/>
+      <line x1="59" y1="141" x2="263" y2="141" stroke="#FFFFFF" stroke-opacity="0.22"/>
+      <text x="63" y="163" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.8" font-weight="700">main.ts · rail · inbox</text>
+      <text x="63" y="181" fill="#94A3B8" font-family="-apple-system, sans-serif" font-size="11">Profiles · unified inbox · notes</text>
+
+      <rect x="55" y="214" width="224" height="54" rx="10" fill="#04070D" fill-opacity="0.78"/>
+      <rect x="49" y="208" width="224" height="54" rx="10" fill="url(#waferGrad)" stroke="#38BDF8" stroke-opacity="0.4"/>
+      <line x1="59" y1="209" x2="263" y2="209" stroke="#FFFFFF" stroke-opacity="0.22"/>
+      <text x="63" y="231" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.8" font-weight="700">zalo.ts · telegram_media.ts</text>
+      <text x="63" y="249" fill="#94A3B8" font-family="-apple-system, sans-serif" font-size="11">O(1) chat UI · stickers · lightbox</text>
+
+      <rect x="55" y="282" width="224" height="54" rx="10" fill="#04070D" fill-opacity="0.78"/>
+      <rect x="49" y="276" width="224" height="54" rx="10" fill="url(#waferGrad)" stroke="#38BDF8" stroke-opacity="0.4"/>
+      <line x1="59" y1="277" x2="263" y2="277" stroke="#FFFFFF" stroke-opacity="0.22"/>
+      <text x="63" y="299" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.8" font-weight="700">qqmail.ts · sam_tools.ts</text>
+      <text x="63" y="317" fill="#94A3B8" font-family="-apple-system, sans-serif" font-size="11">2-pane mail · 111 offline tools</text>
+    </g>
+
+    <!-- ==================== 2. LEFT-BOTTOM: UNTRUSTED SANDBOX POD ==================== -->
+    
+    <g>
+      <!-- Deep volumetric floor shadow -->
+      <rect x="53" y="437" width="260" height="166" rx="17" fill="#000000" fill-opacity="0.72" filter="url(#softBlur)"/>
+      <!-- Base glow reflection underneath slab -->
+      <rect x="45" y="427" width="260" height="166" rx="15" fill="#F43F5E" fill-opacity="0.08" filter="url(#softBlur)"/>
+      <!-- Bottom-most extruded 3D chassis -->
+      <rect x="45" y="423" width="260" height="166" rx="14" fill="#12060B" stroke="#F43F5E" stroke-opacity="0.22" stroke-width="1"/>
+      <!-- Mid translucent glass stratum -->
+      <rect x="39.7" y="416.8" width="260" height="166" rx="14" fill="#1C0A12" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+      <!-- Top polished glass surface -->
+      <rect x="34" y="410" width="260" height="166" rx="14" fill="url(#dangerTop)" stroke="rgba(244,63,94,0.5)" stroke-width="1.35"/>
+      <!-- Diagonal 3D glass sheen -->
+      <path d="M 48 411 L 195.2 411 L 117.2 479.7 L 35 479.7 L 35 424 Q 35 411 48 411 Z" fill="url(#diagSheen)" opacity="0.35"/>
+      <!-- Crisp top & left specular edge -->
+      <line x1="48" y1="411" x2="280" y2="411" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.2"/>
+      <line x1="35" y1="424" x2="35" y2="501.3" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    </g>
+    <g>
+      <rect x="49" y="426" width="230" height="24" rx="7" fill="#F43F5E" fill-opacity="0.16" stroke="#F43F5E" stroke-opacity="0.42"/>
+      <circle cx="63" cy="438" r="3.5" fill="#F43F5E"/>
+      <text x="75" y="442" fill="#FDA4AF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" font-weight="700">UNTRUSTED · 0 IPC</text>
+
+      <rect x="49" y="464" width="230" height="94" rx="10" fill="#0C070B" fill-opacity="0.76" stroke="#F43F5E" stroke-opacity="0.3" stroke-dasharray="4 3"/>
+      <text x="63" y="489" fill="#FFE4E6" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="12.5" font-weight="600">Isolated WebViews (chat_*)</text>
+      <text x="63" y="512" fill="#FDA4AF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.2">Messenger · ChatGPT · Gemini</text>
+      <text x="63" y="531" fill="#FDA4AF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.2">DeepSeek · Google Drive</text>
+      <text x="63" y="549" fill="#94A3B8" font-family="-apple-system, sans-serif" font-size="10.5">No capabilities · zero DB access</text>
+    </g>
+
+    <!-- ==================== 3. CENTER: RUST CORE 3D MONOLITH ==================== -->
+    
+    <g>
+      <!-- Deep volumetric floor shadow -->
+      <rect x="417" y="115" width="480" height="490" rx="19" fill="#000000" fill-opacity="0.72" filter="url(#softBlur)"/>
+      <!-- Base glow reflection underneath slab -->
+      <rect x="409" y="105" width="480" height="490" rx="17" fill="#5E8BFF" fill-opacity="0.08" filter="url(#softBlur)"/>
+      <!-- Bottom-most extruded 3D chassis -->
+      <rect x="409" y="101" width="480" height="490" rx="16" fill="#060A14" stroke="#5E8BFF" stroke-opacity="0.22" stroke-width="1"/>
+      <!-- Mid translucent glass stratum -->
+      <rect x="402.8" y="93.8" width="480" height="490" rx="16" fill="#0D1426" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+      <!-- Top polished glass surface -->
+      <rect x="396" y="86" width="480" height="490" rx="16" fill="url(#monolithTop)" stroke="rgba(94,139,255,0.52)" stroke-width="1.35"/>
+      <!-- Diagonal 3D glass sheen -->
+      <path d="M 412 87 L 693.6 87 L 549.6 291.8 L 397 291.8 L 397 102 Q 397 87 412 87 Z" fill="url(#diagSheen)" opacity="0.35"/>
+      <!-- Crisp top & left specular edge -->
+      <line x1="412" y1="87" x2="860" y2="87" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.2"/>
+      <line x1="397" y1="102" x2="397" y2="355.5" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    </g>
+    <g>
+      <!-- Monolith Header Bar -->
+      <rect x="414" y="102" width="444" height="26" rx="8" fill="#5E8BFF" fill-opacity="0.14" stroke="#5E8BFF" stroke-opacity="0.38"/>
+      <circle cx="428" cy="115" r="3.5" fill="#5E8BFF"/>
+      <text x="440" y="119.5" fill="#DBEAFE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.4" font-weight="700">RUST CORE · TAURI v2 · NATIVE ENGINE</text>
+      <text x="846" y="119" text-anchor="end" fill="#60A5FA" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">LTO · 0 RustSec</text>
+
+      <!-- Internal glowing fiber rails from guard prism to 5 blades -->
+      <path d="M 522 326 C 550 326, 550 169.0, 579 169.0" fill="none" stroke="#10B981" stroke-opacity="0.65" stroke-width="2"/><circle cx="579" cy="169.0" r="3.2" fill="#10B981"/><path d="M 522 326 C 550 326, 550 247.0, 579 247.0" fill="none" stroke="#5E8BFF" stroke-opacity="0.65" stroke-width="2"/><circle cx="579" cy="247.0" r="3.2" fill="#5E8BFF"/><path d="M 522 326 C 550 326, 550 325.0, 579 325.0" fill="none" stroke="#38BDF8" stroke-opacity="0.65" stroke-width="2"/><circle cx="579" cy="325.0" r="3.2" fill="#38BDF8"/><path d="M 522 326 C 550 326, 550 403.0, 579 403.0" fill="none" stroke="#2DD4BF" stroke-opacity="0.65" stroke-width="2"/><circle cx="579" cy="403.0" r="3.2" fill="#2DD4BF"/><path d="M 522 326 C 550 326, 550 481.0, 579 481.0" fill="none" stroke="#A78BFA" stroke-opacity="0.65" stroke-width="2"/><circle cx="579" cy="481.0" r="3.2" fill="#A78BFA"/>
+
+      <!-- 3D Extruded Hexagonal Crystal Prism: shell() guard -->
+      
+    <g>
+      <ellipse cx="482" cy="392" rx="49.4" ry="16" fill="#2563EB" fill-opacity="0.35" filter="url(#softBlur)"/>
+      <polygon points="529.5,321.1 529.5,366.9 484.4,389.8 439.4,366.9 439.4,321.1 484.4,298.2" fill="#000000" fill-opacity="0.72" filter="url(#softBlur)"/>
+      <polygon points="519.0,303.1 519.0,348.9 529.5,366.9 529.5,321.1" fill="#1E40AF" stroke="#93C5FD" stroke-opacity="0.5" stroke-width="0.95"/><polygon points="519.0,348.9 474.0,371.8 484.4,389.8 529.5,366.9" fill="#1E3A8A" stroke="#93C5FD" stroke-opacity="0.5" stroke-width="0.95"/><polygon points="474.0,371.8 429.0,348.9 439.4,366.9 484.4,389.8" fill="#172554" stroke="#93C5FD" stroke-opacity="0.5" stroke-width="0.95"/>
+      <polygon points="519.0,303.1 519.0,348.9 474.0,371.8 429.0,348.9 429.0,303.1 474.0,280.2" fill="url(#guardGrad)" stroke="#BFDBFE" stroke-width="1.8" stroke-linejoin="round"/>
+      <polygon points="510.9,307.2 510.9,344.8 474.0,363.5 437.1,344.8 437.1,307.2 474.0,288.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1"/>
+      <polygon points="519.0,303.1 519.0,348.9 474.0,371.8 429.0,348.9 429.0,303.1 474.0,280.2" fill="url(#glassSheen)" opacity="0.6"/>
+    </g>
+      <text x="474" y="317" text-anchor="middle" fill="#FFFFFF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12.5" font-weight="800">shell()</text>
+      <text x="474" y="334" text-anchor="middle" fill="#DBEAFE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">guard</text>
+      <text x="474" y="349" text-anchor="middle" fill="#93C5FD" font-family="-apple-system, sans-serif" font-size="9.5">label + origin</text>
+
+      <!-- Small pill below guard -->
+      <rect x="420" y="406" width="108" height="24" rx="12" fill="#172554" fill-opacity="0.88" stroke="#60A5FA" stroke-opacity="0.45"/>
+      <text x="474" y="421.5" text-anchor="middle" fill="#BFDBFE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700">18/18 cmds</text>
+
+      <!-- 5 Stacked 3D Hardware Blades -->
+      
+    <g>
+      <!-- 3D blade extruded depth -->
+      <rect x="588" y="145" width="274" height="62" rx="10" fill="#04070D" fill-opacity="0.9" stroke="#10B981" stroke-opacity="0.14"/>
+      <rect x="582" y="138" width="274" height="62" rx="10" fill="url(#bladeGrad)" stroke="#10B981" stroke-opacity="0.45" stroke-width="1.15"/>
+      <line x1="592" y1="139" x2="846" y2="139" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+      <rect x="583" y="149" width="3.5" height="40" rx="1.75" fill="#10B981"/>
+      <circle cx="841" cy="154" r="3.2" fill="#10B981"/>
+      <circle cx="841" cy="154" r="7.5" fill="#10B981" fill-opacity="0.2"/>
+      <text x="597" y="164" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.9" font-weight="700">vault.rs · db.rs · local_key.rs</text>
+      <text x="597" y="183" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11">SQLCipher · AES-256-GCM · umask 077</text>
+    </g>
+    <g>
+      <!-- 3D blade extruded depth -->
+      <rect x="588" y="223" width="274" height="62" rx="10" fill="#04070D" fill-opacity="0.9" stroke="#5E8BFF" stroke-opacity="0.14"/>
+      <rect x="582" y="216" width="274" height="62" rx="10" fill="url(#bladeGrad)" stroke="#5E8BFF" stroke-opacity="0.45" stroke-width="1.15"/>
+      <line x1="592" y1="217" x2="846" y2="217" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+      <rect x="583" y="227" width="3.5" height="40" rx="1.75" fill="#5E8BFF"/>
+      <circle cx="841" cy="232" r="3.2" fill="#5E8BFF"/>
+      <circle cx="841" cy="232" r="7.5" fill="#5E8BFF" fill-opacity="0.2"/>
+      <text x="597" y="242" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.9" font-weight="700">zalo.rs → zalux</text>
+      <text x="597" y="261" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11">Pure Rust Zalo protocol core</text>
+    </g>
+    <g>
+      <!-- 3D blade extruded depth -->
+      <rect x="588" y="301" width="274" height="62" rx="10" fill="#04070D" fill-opacity="0.9" stroke="#38BDF8" stroke-opacity="0.14"/>
+      <rect x="582" y="294" width="274" height="62" rx="10" fill="url(#bladeGrad)" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.15"/>
+      <line x1="592" y1="295" x2="846" y2="295" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+      <rect x="583" y="305" width="3.5" height="40" rx="1.75" fill="#38BDF8"/>
+      <circle cx="841" cy="310" r="3.2" fill="#38BDF8"/>
+      <circle cx="841" cy="310" r="7.5" fill="#38BDF8" fill-opacity="0.2"/>
+      <text x="597" y="320" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.9" font-weight="700">telegram.rs → grammers</text>
+      <text x="597" y="339" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11">MTProto v2 · encrypted media cache</text>
+    </g>
+    <g>
+      <!-- 3D blade extruded depth -->
+      <rect x="588" y="379" width="274" height="62" rx="10" fill="#04070D" fill-opacity="0.9" stroke="#2DD4BF" stroke-opacity="0.14"/>
+      <rect x="582" y="372" width="274" height="62" rx="10" fill="url(#bladeGrad)" stroke="#2DD4BF" stroke-opacity="0.45" stroke-width="1.15"/>
+      <line x1="592" y1="373" x2="846" y2="373" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+      <rect x="583" y="383" width="3.5" height="40" rx="1.75" fill="#2DD4BF"/>
+      <circle cx="841" cy="388" r="3.2" fill="#2DD4BF"/>
+      <circle cx="841" cy="388" r="7.5" fill="#2DD4BF" fill-opacity="0.2"/>
+      <text x="597" y="398" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.9" font-weight="700">whatsapp.rs → wa-rs</text>
+      <text x="597" y="417" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11">Multi-Device Noise · SQLite</text>
+    </g>
+    <g>
+      <!-- 3D blade extruded depth -->
+      <rect x="588" y="457" width="274" height="62" rx="10" fill="#04070D" fill-opacity="0.9" stroke="#A78BFA" stroke-opacity="0.14"/>
+      <rect x="582" y="450" width="274" height="62" rx="10" fill="url(#bladeGrad)" stroke="#A78BFA" stroke-opacity="0.45" stroke-width="1.15"/>
+      <line x1="592" y1="451" x2="846" y2="451" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1"/>
+      <rect x="583" y="461" width="3.5" height="40" rx="1.75" fill="#A78BFA"/>
+      <circle cx="841" cy="466" r="3.2" fill="#A78BFA"/>
+      <circle cx="841" cy="466" r="7.5" fill="#A78BFA" fill-opacity="0.2"/>
+      <text x="597" y="476" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.9" font-weight="700">clip.rs · tools.rs</text>
+      <text x="597" y="495" fill="#94A3B8" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11">path grants (15m) · 111 offline tools</text>
+    </g>
+
+      <!-- Monolith Footer -->
+      <text x="416" y="556" fill="#64748B" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.3">ZERO REMOTE IPC · ON_NAVIGATION LOCK · ENCRYPTED AT-REST</text>
+    </g>
+
+    <!-- ==================== 4. RIGHT: SIDECAR 3D SATELLITE PODS ==================== -->
+    <!-- Top Satellite: sam-signal -->
+    
+    <g>
+      <!-- Deep volumetric floor shadow -->
+      <rect x="985" y="153" width="198" height="180" rx="17" fill="#000000" fill-opacity="0.72" filter="url(#softBlur)"/>
+      <!-- Base glow reflection underneath slab -->
+      <rect x="977" y="143" width="198" height="180" rx="15" fill="#818CF8" fill-opacity="0.08" filter="url(#softBlur)"/>
+      <!-- Bottom-most extruded 3D chassis -->
+      <rect x="977" y="139" width="198" height="180" rx="14" fill="#070B18" stroke="#818CF8" stroke-opacity="0.22" stroke-width="1"/>
+      <!-- Mid translucent glass stratum -->
+      <rect x="971.7" y="132.8" width="198" height="180" rx="14" fill="#0F152B" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+      <!-- Top polished glass surface -->
+      <rect x="966" y="126" width="198" height="180" rx="14" fill="url(#workerSig)" stroke="rgba(129,140,248,0.52)" stroke-width="1.35"/>
+      <!-- Diagonal 3D glass sheen -->
+      <path d="M 980 127 L 1088.8 127 L 1029.4 201.6 L 967 201.6 L 967 140 Q 967 127 980 127 Z" fill="url(#diagSheen)" opacity="0.35"/>
+      <!-- Crisp top & left specular edge -->
+      <line x1="980" y1="127" x2="1150" y2="127" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.2"/>
+      <line x1="967" y1="140" x2="967" y2="225.0" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    </g>
+    <g>
+      <rect x="980" y="142" width="170" height="22" rx="6" fill="#818CF8" fill-opacity="0.16" stroke="#818CF8" stroke-opacity="0.42"/>
+      <text x="1065" y="157" text-anchor="middle" fill="#C7D2FE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">SIDECAR · SIGNAL</text>
+      <ellipse cx="1065" cy="206" rx="34" ry="11" transform="rotate(-16 1065 206)" stroke="#818CF8" stroke-opacity="0.5" stroke-width="1.2"/>
+      
+    <g opacity="0.98">
+      <ellipse cx="1065.0" cy="230.0" rx="13.3" ry="3.8" fill="#000000" fill-opacity="0.6" filter="url(#microBlur)"/>
+      <polygon points="1050.3,195.5 1065.0,204.0 1065.0,221.0 1050.3,212.5" fill="#4F46E5" stroke="rgba(224,231,255,0.72)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="1079.7,195.5 1065.0,204.0 1065.0,221.0 1079.7,212.5" fill="#312E81" stroke="rgba(224,231,255,0.72)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="1065.0,187.0 1079.7,195.5 1065.0,204.0 1050.3,195.5" fill="#A5B4FC" stroke="rgba(224,231,255,0.72)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+      <text x="1065" y="250" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="800">sam-signal</text>
+      <text x="1065" y="269" text-anchor="middle" fill="#A5B4FC" font-family="-apple-system, sans-serif" font-size="11">presage + libsignal</text>
+      <text x="1065" y="287" text-anchor="middle" fill="#94A3B8" font-family="-apple-system, sans-serif" font-size="10.2">Non-blocking · @tag · E2EE</text>
+    </g>
+
+    <!-- Bottom Satellite: qqmail-cli -->
+    
+    <g>
+      <!-- Deep volumetric floor shadow -->
+      <rect x="985" y="393" width="198" height="162" rx="17" fill="#000000" fill-opacity="0.72" filter="url(#softBlur)"/>
+      <!-- Base glow reflection underneath slab -->
+      <rect x="977" y="383" width="198" height="162" rx="15" fill="#A78BFA" fill-opacity="0.08" filter="url(#softBlur)"/>
+      <!-- Bottom-most extruded 3D chassis -->
+      <rect x="977" y="379" width="198" height="162" rx="14" fill="#0B0716" stroke="#A78BFA" stroke-opacity="0.22" stroke-width="1"/>
+      <!-- Mid translucent glass stratum -->
+      <rect x="971.7" y="372.8" width="198" height="162" rx="14" fill="#160F28" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1"/>
+      <!-- Top polished glass surface -->
+      <rect x="966" y="366" width="198" height="162" rx="14" fill="url(#workerQQ)" stroke="rgba(167,139,250,0.5)" stroke-width="1.35"/>
+      <!-- Diagonal 3D glass sheen -->
+      <path d="M 980 367 L 1088.8 367 L 1029.4 434.0 L 967 434.0 L 967 380 Q 967 367 980 367 Z" fill="url(#diagSheen)" opacity="0.35"/>
+      <!-- Crisp top & left specular edge -->
+      <line x1="980" y1="367" x2="1150" y2="367" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.2"/>
+      <line x1="967" y1="380" x2="967" y2="455.1" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1"/>
+    </g>
+    <g>
+      <rect x="980" y="382" width="170" height="22" rx="6" fill="#A78BFA" fill-opacity="0.16" stroke="#A78BFA" stroke-opacity="0.42"/>
+      <text x="1065" y="397" text-anchor="middle" fill="#DDD6FE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="700">SIDECAR · MAIL</text>
+      <ellipse cx="1065" cy="442" rx="32" ry="10" transform="rotate(14 1065 442)" stroke="#C084FC" stroke-opacity="0.5" stroke-width="1.2"/>
+      
+    <g opacity="0.98">
+      <ellipse cx="1065.0" cy="465.0" rx="12.5" ry="3.6" fill="#000000" fill-opacity="0.6" filter="url(#microBlur)"/>
+      <polygon points="1051.1,432.0 1065.0,440.0 1065.0,456.0 1051.1,448.0" fill="#9333EA" stroke="rgba(243,232,255,0.72)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="1078.9,432.0 1065.0,440.0 1065.0,456.0 1078.9,448.0" fill="#581C87" stroke="rgba(243,232,255,0.72)" stroke-width="0.9" stroke-linejoin="round"/>
+      <polygon points="1065.0,424.0 1078.9,432.0 1065.0,440.0 1051.1,432.0" fill="#E9D5FF" stroke="rgba(243,232,255,0.72)" stroke-width="1.15" stroke-linejoin="round"/>
+    </g>
+      <text x="1065" y="484" text-anchor="middle" fill="#F8FAFC" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="800">qqmail-cli</text>
+      <text x="1065" y="503" text-anchor="middle" fill="#C4B5FD" font-family="-apple-system, sans-serif" font-size="11">JSON v1 · macOS Keychain</text>
+    </g>
+
+    <!-- ==================== 5. LUMINOUS 3D DATA BRIDGES & 3D FIREWALL ==================== -->
+    <!-- Trusted IPC Bridge: Shell UI -> shell() guard -->
+    <g filter="url(#neonGlow)">
+      <path d="M 296 234 C 354 234, 356 320, 420 320" fill="none" stroke="url(#ipcBeam)" stroke-width="3.2"/>
+      <circle cx="296" cy="234" r="4.5" fill="#22D3EE"/>
+      <circle cx="420" cy="320" r="4.5" fill="#60A5FA"/>
+    </g>
+    <!-- IPC pill positioned cleanly ABOVE the beam -->
+    <rect x="319" y="206" width="64" height="22" rx="11" fill="#0B192C" stroke="#22D3EE" stroke-opacity="0.8"/>
+    <text x="351" y="220.5" text-anchor="middle" fill="#67E8F9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" font-weight="700">⇄ IPC</text>
+
+    <!-- Blocked Laser Trace: Untrusted WebViews -x-> 3D Tilted Crimson Energy Shield -->
+    <path d="M 296 470 L 348 470" fill="none" stroke="#F43F5E" stroke-width="2.4" stroke-dasharray="5 4"/>
+    <circle cx="296" cy="470" r="4.2" fill="#F43F5E"/>
+    <!-- 3D Isometric Translucent Crimson Firewall Pane -->
+    <g>
+      <polygon points="350,418 370,406 370,518 350,530" fill="url(#shieldPane)" stroke="#FB7185" stroke-width="1.5" stroke-linejoin="round"/>
+      <line x1="350" y1="446" x2="370" y2="434" stroke="#FB7185" stroke-opacity="0.35" stroke-width="1"/>
+      <line x1="350" y1="474" x2="370" y2="462" stroke="#FB7185" stroke-opacity="0.35" stroke-width="1"/>
+      <line x1="350" y1="502" x2="370" y2="490" stroke="#FB7185" stroke-opacity="0.35" stroke-width="1"/>
+      <!-- Glowing X lock badge centered on shield -->
+      <g filter="url(#neonGlow)">
+        <circle cx="360" cy="468" r="14" fill="#4C0519" stroke="#FDA4AF" stroke-width="1.8"/>
+        <path d="M 354 462 L 366 474 M 366 462 L 354 474" stroke="#FFE4E6" stroke-width="2.3" stroke-linecap="round"/>
+      </g>
+    </g>
+    <!-- BLOCKED pill cleanly below the 3D shield (zero overlap!) -->
+    <rect x="319" y="538" width="76" height="22" rx="11" fill="#2A0914" stroke="#F43F5E" stroke-opacity="0.8"/>
+    <text x="357" y="553" text-anchor="middle" fill="#FDA4AF" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.2" font-weight="700">BLOCKED</text>
+
+    <!-- Core -> sam-signal Light Bridge (clean 86px channel: 878..964) -->
+    <g filter="url(#neonGlow)">
+      <path d="M 878 248 C 918 248, 922 218, 964 218" fill="none" stroke="url(#sigBeam)" stroke-width="3"/>
+      <circle cx="878" cy="248" r="4.2" fill="#5E8BFF"/>
+      <circle cx="964" cy="218" r="4.2" fill="#818CF8"/>
+    </g>
+    <rect x="881" y="182" width="80" height="22" rx="11" fill="#131936" stroke="#818CF8" stroke-opacity="0.75"/>
+    <text x="921" y="196.5" text-anchor="middle" fill="#C7D2FE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700">stdio JSON</text>
+
+    <!-- Core -> qqmail-cli Light Bridge -->
+    <g filter="url(#neonGlow)">
+      <path d="M 878 416 C 918 416, 922 446, 964 446" fill="none" stroke="url(#qqBeam)" stroke-width="3"/>
+      <circle cx="878" cy="416" r="4.2" fill="#A78BFA"/>
+      <circle cx="964" cy="446" r="4.2" fill="#C084FC"/>
+    </g>
+    <rect x="888" y="460" width="66" height="22" rx="11" fill="#1D1230" stroke="#A78BFA" stroke-opacity="0.75"/>
+    <text x="921" y="474.5" text-anchor="middle" fill="#DDD6FE" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10" font-weight="700">JSON v1</text>
+
+    <!-- ==================== 6. BOTTOM TECHNICAL LEGEND BAR ==================== -->
+    <line x1="36" y1="622" x2="1164" y2="622" stroke="#FFFFFF" stroke-opacity="0.08"/>
+    <g transform="translate(36, 640)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.8" fill="#94A3B8">
+      <circle cx="6" cy="4" r="3.5" fill="#22D3EE"/>
+      <text x="17" y="8">IPC: SHELL UI ONLY</text>
+
+      <circle cx="204" cy="4" r="3.5" fill="#F43F5E"/>
+      <text x="215" y="8">REMOTE WEBVIEWS: 0 CAPABILITIES</text>
+
+      <circle cx="468" cy="4" r="3.5" fill="#10B981"/>
+      <text x="479" y="8">AT-REST: SQLCIPHER + AES-256-GCM</text>
+
+      <circle cx="808" cy="4" r="3.5" fill="#818CF8"/>
+      <text x="819" y="8">ISOLATED SIDECAR PROCESSES</text>
+    </g>
+  </g>
+</svg>
