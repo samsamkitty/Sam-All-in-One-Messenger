@@ -7,3 +7,7 @@ are included. Removed call, meeting, screen sharing, FFmpeg fallback and WAV enc
 Keychain services are scoped to individual Sam-AIO profiles.
 
 Voice playback adapted from zalux-r 731b46c22051963744565838cda804e76d281d13 src/system/voice.rs (GPL-3.0-only), using url::Url.
+
+Security update for Sam-AIO on 2026-12-16: tungstenite/tokio-tungstenite 0.30 (rustls 0.23),
+curve25519-dalek 5, jxl-oxide 0.12, rusqlite 0.43; plaintext legacy DB backups are now
+encrypted in place with SQLCipher.

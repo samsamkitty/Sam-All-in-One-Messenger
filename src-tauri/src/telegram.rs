@@ -993,7 +993,12 @@ async fn request(c: &Client, d: &Dialog, q: &Value) -> Result<Value> {
         }
         "botLink" => {
             let url = url::Url::parse(q["text"].as_str().context("url")?)?;
-            ensure!(matches!(url.scheme(), "https" | "http") && url.host_str().is_some());
+            ensure!(
+                matches!(url.scheme(), "https" | "http")
+                    && url.host_str().is_some()
+                    && url.username().is_empty()
+                    && url.password().is_none()
+            );
             ensure!(std::process::Command::new("/usr/bin/open")
                 .arg(url.as_str())
                 .status()?

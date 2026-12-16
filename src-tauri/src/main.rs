@@ -421,7 +421,43 @@ fn local_ui(url: &tauri::Url) -> bool {
         && url.port() == Some(1426);
     app || dev
 }
+/// Owner-only access for everything this process and its workers create.
+#[cfg(unix)]
+fn private_umask() {
+    #[cfg(target_os = "macos")]
+    type Mode = u16;
+    #[cfg(not(target_os = "macos"))]
+    type Mode = u32;
+    extern "C" {
+        fn umask(mask: Mode) -> Mode;
+    }
+    unsafe { umask(0o077) };
+}
+
+/// Tighten files left world-readable by older builds (dirs 0700, files 0600).
+#[cfg(unix)]
+fn harden_tree(dir: &std::path::Path, depth: u8) {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(entries) = fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let Ok(meta) = entry.path().symlink_metadata() else { continue };
+        let mode = meta.permissions().mode() & 0o777;
+        if meta.is_dir() {
+            if mode & 0o077 != 0 {
+                let _ = fs::set_permissions(entry.path(), fs::Permissions::from_mode(0o700));
+            }
+            if depth > 0 {
+                harden_tree(&entry.path(), depth - 1);
+            }
+        } else if meta.is_file() && mode & 0o077 != 0 {
+            let _ = fs::set_permissions(entry.path(), fs::Permissions::from_mode(0o600));
+        }
+    }
+}
+
 fn main() {
+    #[cfg(unix)]
+    private_umask();
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--telegram-worker")) { return telegram::run(); }
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--whatsapp-worker")) { return whatsapp::run(); }
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--zalo-worker")) {
@@ -433,6 +469,8 @@ fn main() {
             let data_dir = app.path().app_data_dir()?;
             fs::create_dir_all(&data_dir)?;
             let conn = vault::open(&data_dir)?;
+            #[cfg(unix)]
+            harden_tree(&data_dir, 8);
 
             app.manage(DbState(Mutex::new(conn)));
             app.manage(AppState {

@@ -422,7 +422,29 @@ fn prepare_account_db_path(data_dir: &Path, uid: &str) -> Result<PathBuf, String
             );
         }
     }
+    seal_legacy_backups(data_dir);
     Ok(target)
+}
+
+/// Old plaintext backups must not keep chat history readable on disk.
+/// Encrypt them in place with a dedicated key derived from the local master key.
+fn seal_legacy_backups(data_dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(data_dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if !(name.starts_with("zalo-lite.legacy") && name.ends_with(".db.bak"))
+            || !is_plaintext_sqlite_file(&path)
+        {
+            continue;
+        }
+        crate::vault::set_file_mode_0600(&path);
+        if let Some(key) = crate::vault::current_db_key_hex("legacy-backup") {
+            if let Err(e) = migrate_plaintext_to_sqlcipher(&path, &key) {
+                eprintln!("[db] không mã hoá được bản sao lưu cũ: {e}");
+            }
+        }
+    }
 }
 
 fn is_plaintext_sqlite_file(path: &Path) -> bool {

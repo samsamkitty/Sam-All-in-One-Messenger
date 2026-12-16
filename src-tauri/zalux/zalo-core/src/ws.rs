@@ -214,7 +214,7 @@ impl WsConnection {
         buf.extend_from_slice(&[0x01, (cmd & 0xff) as u8, (cmd >> 8) as u8, sub]);
         buf.extend_from_slice(body.as_bytes());
         self.stream
-            .send(Message::Binary(buf))
+            .send(Message::Binary(buf.into()))
             .await
             .map_err(|e| ZaloApiError::Message(format!("ws send: {e}")))
     }
@@ -222,7 +222,7 @@ impl WsConnection {
     /// Gửi WebSocket control frame `Ping` để kiểm chứng đường truyền còn sống (tránh socket half-open).
     pub async fn send_ping(&mut self) -> Result<()> {
         self.stream
-            .send(Message::Ping(Vec::new()))
+            .send(Message::Ping(Vec::new().into()))
             .await
             .map_err(|e| ZaloApiError::Message(format!("ws ping: {e}")))
     }
@@ -332,7 +332,7 @@ mod tests {
             let body = serde_json::json!({"encrypt": 0, "data": "{\"x\":1}"}).to_string();
             let mut frame = vec![1u8, 2, 0, 1];
             frame.extend_from_slice(body.as_bytes());
-            ws.send(Message::Binary(frame)).await.unwrap();
+            ws.send(Message::Binary(frame.into())).await.unwrap();
             ws.close(None).await.ok();
         });
         let mut conn = WsConnection::connect(&format!("ws://{addr}"), "a=b", "test-ua")

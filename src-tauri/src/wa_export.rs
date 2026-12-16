@@ -17,6 +17,7 @@ pub fn load(db: &mut Connection, path: &Path) -> Result<String> {
         let index = zip
             .file_names()
             .enumerate()
+            .filter_map(|(i, name)| name.ok().map(|n| (i, n.into_owned())))
             .filter(|(_, name)| {
                 !name.starts_with("__MACOSX/") && name.to_lowercase().ends_with(".txt")
             })
