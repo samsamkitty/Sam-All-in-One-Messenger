@@ -63,6 +63,15 @@ fn op_limit(op: &str) -> Duration {
         _ => 30,
     })
 }
+/// Signal returns HTTP 401/403 on the WebSocket handshake or API when this
+/// linked device was removed on the primary phone.
+fn is_unlinked_error(debug: &str) -> bool {
+    debug.contains("Unauthorized")
+        || debug.contains("UnexpectedStatusCode(401)")
+        || debug.contains("UnexpectedStatusCode(403)")
+}
+const UNLINKED_WARN: &str = "Thiết bị Signal này đã bị ngắt liên kết trên điện thoại. Bấm Đăng xuất ở góc trên để quét mã QR liên kết lại.";
+const UNLINKED_BAR: &str = "Signal đã bị ngắt liên kết — bấm Đăng xuất để quét QR lại";
 
 /// Error text that is safe to show in the chat UI as-is.
 #[derive(Debug)]
@@ -1648,10 +1657,30 @@ async fn run() -> Result<()> {
         });
     }
     // Reconnects and keep-alive pings run in the background and report back.
-    let (stream_tx, mut stream_rx) =
-        tokio::sync::mpsc::unbounded_channel::<futures::stream::LocalBoxStream<'static, Received>>();
+    let (stream_tx, mut stream_rx) = tokio::sync::mpsc::unbounded_channel::<
+        Option<futures::stream::LocalBoxStream<'static, Received>>,
+    >();
     let (ping_tx, mut ping_rx) = tokio::sync::mpsc::unbounded_channel::<bool>();
-    let mut stream = Some(client.receive_messages().await?.boxed_local());
+    let mut unlinked = false;
+    let mut reconnect_now = false;
+    let mut stream = match tokio::time::timeout(Duration::from_secs(20), client.receive_messages()).await {
+        Ok(Ok(s)) => Some(s.boxed_local()),
+        Ok(Err(e)) if is_unlinked_error(&format!("{e:?}")) => {
+            if matches!(
+                tokio::time::timeout(Duration::from_secs(8), client.whoami()).await,
+                Ok(Err(w)) if is_unlinked_error(&format!("{w:?}"))
+            ) {
+                unlinked = true;
+            } else {
+                reconnect_now = true;
+            }
+            None
+        }
+        _ => {
+            reconnect_now = true;
+            None
+        }
+    };
     let mut expiry = tokio::time::interval(Duration::from_secs(5));
     expiry.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     // Coalesce bursts during initial backlog sync (75ms, matching Signal Desktop's MessageReceiver batcher).
@@ -1668,13 +1697,15 @@ async fn run() -> Result<()> {
     let mut reset_cooldown: HashMap<ServiceId, tokio::time::Instant> = HashMap::new();
     let mut dirty = false;
     let mut synced = false;
-    let mut reconnect_now = false;
     emit("ready", Value::Null);
-    if let Some(message) = status {
+    if unlinked {
+        emit("warning", json!(UNLINKED_WARN));
+        emit("signalHistory", json!(UNLINKED_BAR));
+    } else if let Some(message) = status {
         emit("signalHistory", json!(message));
     }
     loop {
-        if std::mem::take(&mut reconnect_now) && !reconnecting {
+        if std::mem::take(&mut reconnect_now) && !reconnecting && !unlinked {
             // Drop the dead socket, open a fresh one off the loop so commands keep flowing.
             stream = None;
             reconnecting = true;
@@ -1685,9 +1716,21 @@ async fn run() -> Result<()> {
             tokio::task::spawn_local(async move {
                 let mut wait = 1u64;
                 loop {
-                    if let Ok(Ok(s)) = tokio::time::timeout(Duration::from_secs(20), c.receive_messages()).await {
-                        let _ = tx.send(s.boxed_local());
-                        return;
+                    match tokio::time::timeout(Duration::from_secs(20), c.receive_messages()).await {
+                        Ok(Ok(s)) => {
+                            let _ = tx.send(Some(s.boxed_local()));
+                            return;
+                        }
+                        Ok(Err(e)) if is_unlinked_error(&format!("{e:?}")) => {
+                            if matches!(
+                                tokio::time::timeout(Duration::from_secs(8), c.whoami()).await,
+                                Ok(Err(w)) if is_unlinked_error(&format!("{w:?}"))
+                            ) {
+                                let _ = tx.send(None);
+                                return;
+                            }
+                        }
+                        _ => {}
                     }
                     tokio::time::sleep(Duration::from_secs(wait)).await;
                     wait = (wait * 2).min(15);
@@ -1695,13 +1738,23 @@ async fn run() -> Result<()> {
             });
         }
         tokio::select! {
-        Some(s)=stream_rx.recv()=>{
-            stream = Some(s);
+        Some(res)=stream_rx.recv()=>{
             reconnecting = false;
-            synced = false;
-            dirty = true;
-            last_activity = tokio::time::Instant::now();
-            emit("signalHistory", json!(""));
+            match res {
+                Some(s) => {
+                    stream = Some(s);
+                    synced = false;
+                    dirty = true;
+                    last_activity = tokio::time::Instant::now();
+                    emit("signalHistory", json!(""));
+                }
+                None => {
+                    stream = None;
+                    unlinked = true;
+                    emit("warning", json!(UNLINKED_WARN));
+                    emit("signalHistory", json!(UNLINKED_BAR));
+                }
+            }
         },
         Some(ok)=ping_rx.recv()=>{
             pinging = false;
@@ -1725,7 +1778,9 @@ async fn run() -> Result<()> {
             let woke = slept(wall.duration_since(last_wall).unwrap_or_default(), last_mono.elapsed());
             last_wall = wall;
             last_mono = tokio::time::Instant::now();
-            if woke {
+            if unlinked {
+                // Keep local history readable without hammering Signal with dead credentials.
+            } else if woke {
                 reconnect_now = true;
             } else if !pinging && !reconnecting && last_activity.elapsed() >= Duration::from_secs(30) {
                 pinging = true;
@@ -1897,7 +1952,8 @@ async fn run() -> Result<()> {
 }
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
-    if tokio::task::LocalSet::new().run_until(run()).await.is_err() {
+    if let Err(e) = tokio::task::LocalSet::new().run_until(run()).await {
+        eprintln!("sam-signal error: {e:#}");
         emit(
             "failed",
             json!("Không kết nối được Signal. Kiểm tra mạng và trạng thái thiết bị liên kết."),
@@ -1908,6 +1964,15 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detects_unlinked_auth_errors() {
+        assert!(is_unlinked_error("ServiceError(WsError(Handshake(UnexpectedStatusCode(403))))"));
+        assert!(is_unlinked_error("ServiceError(WsError(Handshake(UnexpectedStatusCode(401))))"));
+        assert!(is_unlinked_error("ServiceError(Unauthorized)"));
+        assert!(!is_unlinked_error("ServiceError(WsError(Handshake(UnexpectedStatusCode(503))))"));
+        assert!(!is_unlinked_error("timed out"));
+    }
 
     #[test]
     fn mentions_round_trip_with_names() {

@@ -186,7 +186,7 @@ flowchart LR
 
 ## 📦 Cài đặt
 
-1. Tải `Sam-AIO_0.2.1_aarch64.dmg` tại mục [**Releases**](https://github.com/samsamkitty/Sam-AIO/releases/latest) (Apple Silicon, macOS 12+).
+1. Tải `Sam-AIO_0.2.2_aarch64.dmg` tại mục [**Releases**](https://github.com/samsamkitty/Sam-AIO/releases/latest) (Apple Silicon, macOS 12+).
 2. Mở `.dmg`, kéo **Sam-AIO.app** vào **Applications**.
 
 > [!TIP]
@@ -260,6 +260,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
+| **0.2.2** | Signal nhận diện thiết bị bị ngắt liên kết (`401`/`403`) & mất mạng lúc khởi động: vẫn mở đọc lịch sử cũ, hiện cảnh báo rõ + nút **Đăng xuất** để quét QR lại, không sập màn hình lỗi hay spam reconnect |
 | **0.2.1** | Signal **@tag thành viên** · Signal worker không chặn, phát hiện ngủ bằng đồng hồ wall vs monotonic, gửi không trùng tin · khóa IPC cho trang ngoài + `shell()` trên 18/18 lệnh · CSP · cấp quyền theo đường dẫn tệp · `umask 077` · mã hóa bản sao lưu Zalo cũ · vá toàn bộ RustSec (`rusqlite 0.43`, `tungstenite 0.30`, `zip 9`, `curve25519-dalek 5`, `jxl-oxide 0.12`, `serde_json 1.0.157`) |
 | **0.2.0** | 4 lõi chat Rust · giao diện Obsidian Signal · chuyển hội thoại `O(1)` · trình xem ảnh dock dưới · WhatsApp Desktop parity · Telegram + Nicegram features · Messenger WebView cô lập · 111 công cụ Sam-Tool |
 
