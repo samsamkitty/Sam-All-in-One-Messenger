@@ -16,9 +16,9 @@ use presage::{
     Manager,
     libsignal_service::{
         configuration::SignalServers,
-        content::{Content, ContentBody, DataMessage, GroupContextV2},
+        content::{Content, ContentBody, DataMessage, GroupContextV2, Metadata},
         protocol::ServiceId,
-        sender::AttachmentSpec,
+        sender::{AttachmentSpec, MessageSenderError},
     },
     manager::Registered,
     model::{identity::OnNewIdentity, messages::Received},
@@ -185,14 +185,38 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
 /// reported as unconfirmed, never as failed, so the UI does not resend a copy.
 async fn deliver_with_retry(m: &mut Client, t: &Thread, d: DataMessage, ts: u64) -> Result<()> {
     let attempt = Duration::from_secs(25);
-    if let Ok(Ok(())) = tokio::time::timeout(attempt, deliver(m, t, d.clone(), ts)).await {
-        return Ok(());
+    match tokio::time::timeout(attempt, deliver(m, t, d.clone(), ts)).await {
+        Ok(Ok(())) => return Ok(()),
+        Ok(Err(e)) => diag!("deliver attempt 1 failed: {e:?}"),
+        Err(_) => diag!("deliver attempt 1 timed out"),
     }
     tokio::time::sleep(Duration::from_millis(500)).await;
     match tokio::time::timeout(attempt, deliver(m, t, d, ts)).await {
         Ok(Ok(())) => Ok(()),
-        _ => Err(user(UNCONFIRMED)),
+        Ok(Err(e)) => {
+            diag!("deliver attempt 2 failed: {e:?}");
+            Err(user(UNCONFIRMED))
+        }
+        Err(_) => {
+            diag!("deliver attempt 2 timed out");
+            Err(user(UNCONFIRMED))
+        }
     }
+}
+
+/// Errors scoped to a single group member after presage already fanned out to
+/// reachable members and sent the SyncMessage to the primary phone.
+fn is_partial_group_member_error(err: &MessageSenderError) -> bool {
+    matches!(
+        err,
+        MessageSenderError::UntrustedIdentity { .. }
+            | MessageSenderError::NotFound { .. }
+            | MessageSenderError::NoMessagesToSend
+            | MessageSenderError::MaximumRetriesLimitExceeded
+            | MessageSenderError::ProtocolError(_)
+            | MessageSenderError::InvalidPrivateKey(_)
+            | MessageSenderError::InvalidDeviceId(_)
+    )
 }
 
 /// Network-only commands (receipts, typing, reactions, edits, polls, stickers).
@@ -316,7 +340,7 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
             });
             match t {
                 Thread::Contact(s) => { m.send_message(*s, edit, ts).await?; }
-                Thread::Group(g) => { m.send_message_to_group(g, edit, ts).await?; }
+                Thread::Group(g) => send_group_body(m, g, edit, ts).await?,
             }
         }
         "signalPollCreate" => {
@@ -463,6 +487,46 @@ fn apply_options(d: &mut DataMessage, detail: &Value) {
     }
 }
 
+async fn send_group_body(m: &mut Client, g: &[u8; 32], body: impl Into<ContentBody>, ts: u64) -> Result<()> {
+    let body = body.into();
+    match m.send_message_to_group(g, body.clone(), ts).await {
+        Ok(_) => Ok(()),
+        Err(presage::Error::MessageSenderError(err)) if is_partial_group_member_error(&err) => {
+            diag!("group partial send failure (saved locally): {err:?}");
+            if let MessageSenderError::UntrustedIdentity { address } = &*err {
+                let _ = m.clear_sessions(address).await;
+            }
+            // ponytail: presage aborts before save_message() if 1 member fails after fan-out+sync; drop if upstream stops aborting
+            let me: ServiceId = m.registration_data().service_ids.aci().into();
+            let time = (UNIX_EPOCH + Duration::from_millis(ts)).into();
+            let sender_device = m
+                .registration_data()
+                .device_id
+                .and_then(|id| u8::try_from(id).ok())
+                .and_then(|id| id.try_into().ok())
+                .unwrap_or_else(|| 1u8.try_into().unwrap());
+            let content = Content::from_body(
+                body,
+                Metadata {
+                    sender: me,
+                    destination: me,
+                    sender_device,
+                    pni_verified: None,
+                    client_timestamp: time,
+                    server_timestamp: time,
+                    needs_receipt: false,
+                    unidentified_sender: false,
+                    was_plaintext: false,
+                    server_guid: None,
+                },
+            );
+            m.store().save_message(&Thread::Group(*g), content).await?;
+            Ok(())
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
 async fn deliver(m: &mut Client, t: &Thread, mut d: DataMessage, ts: u64) -> Result<()> {
     match t {
         Thread::Contact(s) => {
@@ -475,7 +539,7 @@ async fn deliver(m: &mut Client, t: &Thread, mut d: DataMessage, ts: u64) -> Res
                 revision: Some(group.revision),
                 ..Default::default()
             });
-            m.send_message_to_group(g, d, ts).await?;
+            send_group_body(m, g, d, ts).await?;
         }
     }
     Ok(())
@@ -2032,6 +2096,19 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn classifies_partial_group_member_errors() {
+        assert!(is_partial_group_member_error(&MessageSenderError::NoMessagesToSend));
+        assert!(is_partial_group_member_error(&MessageSenderError::MaximumRetriesLimitExceeded));
+        assert!(is_partial_group_member_error(&MessageSenderError::UntrustedIdentity {
+            address: contact(1),
+        }));
+        assert!(!is_partial_group_member_error(&MessageSenderError::ProofRequired {
+            token: "t".into(),
+            options: vec![],
+        }));
+    }
 
     #[test]
     fn startup_failures_name_the_stage() {
