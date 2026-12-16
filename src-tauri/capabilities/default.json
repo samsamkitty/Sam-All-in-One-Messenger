@@ -1,24 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "LocalChat permissions",
-  "windows": ["main"],
-  "webviews": ["shell", "chat_*"],
-  "remote": {
-    "urls": [
-      "https://chat.zalo.me/*",
-      "https://web.whatsapp.com/*",
-      "https://account.viber.com/*",
-      "https://signal.org/*",
-      "https://www.messenger.com/*",
-      "https://www.facebook.com/*",
-      "https://drive.google.com/*",
-      "https://accounts.google.com/*",
-      "https://gemini.google.com/*",
-      "https://chat.deepseek.com/*",
-      "https://chatgpt.com/*"
-    ]
-  },
+  "description": "IPC for the bundled Sam-AIO UI only. Remote chat/AI pages get no IPC.",
+  "webviews": ["shell"],
+  "local": true,
   "permissions": [
     "core:default"
   ]

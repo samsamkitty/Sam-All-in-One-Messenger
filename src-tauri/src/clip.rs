@@ -3,8 +3,29 @@
 use objc2::ClassType;
 use objc2_app_kit::{NSPasteboard, NSPasteboardNameDrag};
 use objc2_foundation::{NSArray, NSString, NSURL};
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant, SystemTime};
+
+/// Paths the user actually dropped or pasted. Only these may be sent as
+/// attachments, so a compromised UI cannot exfiltrate arbitrary files.
+static GRANTS: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default::default);
+const GRANT_TTL: Duration = Duration::from_secs(15 * 60);
+
+pub fn grant(paths: &[String]) {
+    let Ok(mut g) = GRANTS.lock() else { return };
+    g.retain(|_, t| t.elapsed() < GRANT_TTL);
+    for p in paths {
+        g.insert(p.clone(), Instant::now());
+    }
+}
+
+pub fn granted(path: &str) -> bool {
+    GRANTS
+        .lock()
+        .is_ok_and(|g| g.get(path).is_some_and(|t| t.elapsed() < GRANT_TTL))
+}
 
 /// Image dragged without a file URL, such as some screenshot thumbnails.
 pub fn drag_files() -> Vec<PathBuf> {
@@ -79,5 +100,15 @@ fn prune(dir: &std::path::Path) {
         if old {
             let _ = std::fs::remove_file(entry.path());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_granted_paths_pass() {
+        super::grant(&["/tmp/dropped.png".into()]);
+        assert!(super::granted("/tmp/dropped.png"));
+        assert!(!super::granted("/Users/x/.ssh/id_rsa"));
     }
 }

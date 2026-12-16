@@ -18,42 +18,21 @@ use chrono::Local;
 mod vault;
 use db::{Account, DbState, Note};
 use rusqlite::params;
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{
-    webview::WebviewBuilder, window::WindowBuilder, AppHandle, Emitter, LogicalPosition,
-    LogicalSize, Manager, State, WebviewUrl, WindowEvent,
+    webview::WebviewBuilder, window::WindowBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize,
+    Manager, State, Webview, WebviewUrl, WindowEvent,
 };
+use sam_signal::shell;
 
 const INJECT_SCRIPT: &str = include_str!("inject.js");
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct UnreadItem {
-    pub chat_key: String,
-    pub sender: String,
-    pub preview: String,
-    pub count: u32,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct UnifiedMessage {
-    pub account_id: String,
-    pub account_name: String,
-    pub platform: String,
-    pub chat_key: String,
-    pub sender: String,
-    pub preview: String,
-    pub count: u32,
-}
 
 pub struct AppState {
     pub active_account: Mutex<Option<String>>,
     pub note_open: Mutex<bool>,
     pub modal_open: Mutex<bool>,
-    pub unread_map: Mutex<HashMap<String, Vec<UnreadItem>>>,
     pub data_dir: PathBuf,
 }
 
@@ -105,20 +84,26 @@ fn relayout_webviews(app: &AppHandle) {
     }
 }
 
+/// Clean single-line label: no control characters, bounded length.
+fn label(value: &str, max: usize) -> Result<String, String> {
+    let v: String = value.trim().chars().filter(|c| !c.is_control()).take(max).collect();
+    if v.is_empty() { Err("Tên không hợp lệ".into()) } else { Ok(v) }
+}
+
 #[tauri::command]
-fn set_modal_open(app: AppHandle, state: State<AppState>, open: bool) -> Result<(), String> {
+fn set_modal_open(webview: Webview, app: AppHandle, state: State<AppState>, open: bool) -> Result<(), String> {
+    shell(&webview)?;
     *state.modal_open.lock().unwrap() = open;
     relayout_webviews(&app);
     Ok(())
 }
 
 #[tauri::command]
-fn delete_account(webview: tauri::Webview, app: AppHandle, db: State<DbState>, account_id: String) -> Result<(), String> {
-    sam_signal::shell(&webview)?;
+fn delete_account(webview: Webview, app: AppHandle, db: State<DbState>, account_id: String) -> Result<(), String> {
+    shell(&webview)?;
     db::remove_profile(&mut *db.0.lock().map_err(|_| "Không mở được dữ liệu profile")?, &account_id)
         .map_err(|e| e.to_string())?;
     let state = app.state::<AppState>();
-    state.unread_map.lock().unwrap().remove(&account_id);
     let mut active = state.active_account.lock().unwrap();
     if active.as_deref() == Some(account_id.as_str()) {
         *active = None;
@@ -136,7 +121,8 @@ fn delete_account(webview: tauri::Webview, app: AppHandle, db: State<DbState>, a
 }
 
 #[tauri::command]
-fn get_accounts(db: State<DbState>) -> Result<Vec<Account>, String> {
+fn get_accounts(webview: Webview, db: State<DbState>) -> Result<Vec<Account>, String> {
+    shell(&webview)?;
     let conn = db.0.lock().unwrap();
     let mut stmt = conn
         .prepare("SELECT id, platform, name, url, sort_order FROM accounts ORDER BY sort_order ASC, rowid ASC")
@@ -171,8 +157,9 @@ fn mac_bundle(platform: &str) -> Option<&'static str> {
 }
 
 #[tauri::command]
-fn launch_mac_app(webview: tauri::Webview, platform: String) -> Result<(), String> {
-    if webview.label() != "shell" || !cfg!(target_os = "macos") {
+fn launch_mac_app(webview: Webview, platform: String) -> Result<(), String> {
+    shell(&webview)?;
+    if !cfg!(target_os = "macos") {
         return Err("Chỉ mở được từ Sam-AIO trên macOS".into());
     }
     let bundle = mac_bundle(&platform).ok_or("Ứng dụng không được hỗ trợ")?;
@@ -186,11 +173,14 @@ fn launch_mac_app(webview: tauri::Webview, platform: String) -> Result<(), Strin
 
 #[tauri::command]
 fn add_account(
+    webview: Webview,
     app: AppHandle,
     db: State<DbState>,
     platform: String,
     name: String,
 ) -> Result<Account, String> {
+    shell(&webview)?;
+    let name = label(&name, 80)?;
     let url = match platform.as_str() {
         key if mac_bundle(key).is_some() => "native://mac",
         "signal" => "native://signal",
@@ -234,13 +224,14 @@ fn add_account(
 }
 
 #[tauri::command]
-fn switch_account(app: AppHandle, db: State<DbState>, account_id: String) -> Result<(), String> {
+fn switch_account(webview: Webview, app: AppHandle, db: State<DbState>, account_id: String) -> Result<(), String> {
+    shell(&webview)?;
     prepare_account(app, db, account_id, false)
 }
 #[tauri::command]
-fn sam_preload(webview:tauri::Webview,app:AppHandle,db:State<DbState>,account_id:String)->Result<(),String>{
-    sam_signal::shell(&webview)?;
-    prepare_account(app,db,account_id,true)
+fn sam_preload(webview: Webview, app: AppHandle, db: State<DbState>, account_id: String) -> Result<(), String> {
+    shell(&webview)?;
+    prepare_account(app, db, account_id, true)
 }
 fn prepare_account(app:AppHandle,db:State<DbState>,account_id:String,warm:bool)->Result<(),String>{
     if app.get_webview(&format!("chat_{}",account_id)).is_some(){
@@ -317,9 +308,10 @@ fn prepare_account(app:AppHandle,db:State<DbState>,account_id:String,warm:bool)-
 
 
 #[tauri::command]
-fn reorder_accounts(db: State<DbState>, ordered_ids: Vec<String>) -> Result<(), String> {
+fn reorder_accounts(webview: Webview, db: State<DbState>, ordered_ids: Vec<String>) -> Result<(), String> {
+    shell(&webview)?;
     let conn = db.0.lock().unwrap();
-    for (idx, id) in ordered_ids.iter().enumerate() {
+    for (idx, id) in ordered_ids.iter().take(500).enumerate() {
         conn.execute(
             "UPDATE accounts SET sort_order = ?1 WHERE id = ?2",
             params![idx as i64, id],
@@ -330,61 +322,17 @@ fn reorder_accounts(db: State<DbState>, ordered_ids: Vec<String>) -> Result<(), 
 }
 
 #[tauri::command]
-fn toggle_note_panel(app: AppHandle, open: bool) {
+fn toggle_note_panel(webview: Webview, app: AppHandle, open: bool) -> Result<(), String> {
+    shell(&webview)?;
     let state = app.state::<AppState>();
     *state.note_open.lock().unwrap() = open;
     relayout_webviews(&app);
-}
-
-#[tauri::command]
-fn sync_unread(app: AppHandle, db: State<DbState>, account_id: String, items: Vec<UnreadItem>) {
-    let state = app.state::<AppState>();
-    state.unread_map.lock().unwrap().insert(account_id, items);
-
-    let accounts = get_accounts(db).unwrap_or_default();
-    let map = state.unread_map.lock().unwrap();
-    let mut feed: Vec<UnifiedMessage> = Vec::new();
-
-    for acc in accounts {
-        if let Some(list) = map.get(&acc.id) {
-            for item in list {
-                feed.push(UnifiedMessage {
-                    account_id: acc.id.clone(),
-                    account_name: acc.name.clone(),
-                    platform: acc.platform.clone(),
-                    chat_key: item.chat_key.clone(),
-                    sender: item.sender.clone(),
-                    preview: item.preview.clone(),
-                    count: item.count,
-                });
-            }
-        }
-    }
-    let _ = app.emit_to("shell", "unified-feed-updated", feed);
-}
-
-#[tauri::command]
-fn open_unified_chat(
-    app: AppHandle,
-    db: State<DbState>,
-    account_id: String,
-    chat_key: String,
-    sender: String,
-) -> Result<(), String> {
-    switch_account(app.clone(), db, account_id.clone())?;
-    let label = format!("chat_{}", account_id);
-    if let Some(wv) = app.get_webview(&label) {
-        let js = format!(
-            "window.__LOCALCHAT_FOCUS_CHAT__ && window.__LOCALCHAT_FOCUS_CHAT__({:?}, {:?});",
-            chat_key, sender
-        );
-        let _ = wv.eval(&js);
-    }
     Ok(())
 }
 
 #[tauri::command]
-fn get_notes(db: State<DbState>) -> Result<Vec<Note>, String> {
+fn get_notes(webview: Webview, db: State<DbState>) -> Result<Vec<Note>, String> {
+    shell(&webview)?;
     let conn = db.0.lock().unwrap();
     let mut stmt = conn
         .prepare("SELECT id, source, content, pinned, created_at FROM notes ORDER BY pinned DESC, id DESC")
@@ -404,22 +352,29 @@ fn get_notes(db: State<DbState>) -> Result<Vec<Note>, String> {
 }
 
 #[tauri::command]
-fn add_note(db: State<DbState>, source: String, content: String) -> Result<(), String> {
-    if content.trim().is_empty() {
+fn add_note(webview: Webview, db: State<DbState>, source: String, content: String) -> Result<(), String> {
+    shell(&webview)?;
+    let content = content.trim();
+    if content.is_empty() {
         return Ok(());
     }
+    if content.chars().count() > 20_000 {
+        return Err("Ghi chú quá dài (tối đa 20.000 ký tự)".into());
+    }
+    let source = label(&source, 40).unwrap_or_else(|_| "Ghi chú".into());
     let conn = db.0.lock().unwrap();
     let now = Local::now().format("%d/%m %H:%M").to_string();
     conn.execute(
         "INSERT INTO notes (source, content, pinned, created_at) VALUES (?1, ?2, 0, ?3)",
-        params![source, content.trim(), now],
+        params![source, content, now],
     )
     .map_err(|e| e.to_string())?;
     Ok(())
 }
 
 #[tauri::command]
-fn toggle_pin_note(db: State<DbState>, id: i64) -> Result<(), String> {
+fn toggle_pin_note(webview: Webview, db: State<DbState>, id: i64) -> Result<(), String> {
+    shell(&webview)?;
     let conn = db.0.lock().unwrap();
     conn.execute("UPDATE notes SET pinned = 1 - pinned WHERE id = ?1", params![id])
         .map_err(|e| e.to_string())?;
@@ -427,7 +382,8 @@ fn toggle_pin_note(db: State<DbState>, id: i64) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn delete_note(db: State<DbState>, id: i64) -> Result<(), String> {
+fn delete_note(webview: Webview, db: State<DbState>, id: i64) -> Result<(), String> {
+    shell(&webview)?;
     let conn = db.0.lock().unwrap();
     conn.execute("DELETE FROM notes WHERE id = ?1", params![id])
         .map_err(|e| e.to_string())?;
@@ -450,7 +406,20 @@ fn forward_drop(shell: &tauri::Webview, drop: &tauri::DragDropEvent) {
         _ => return,
     };
     let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+    if kind == "drop" {
+        clip::grant(&paths);
+    }
     let _ = shell.emit("sam-drag-drop", serde_json::json!({ "kind": kind, "paths": paths }));
+}
+/// The shell may only ever show the bundled UI (or the Vite dev server).
+fn local_ui(url: &tauri::Url) -> bool {
+    let app = matches!(url.scheme(), "tauri" | "http" | "https")
+        && matches!(url.host_str(), Some("localhost" | "tauri.localhost"));
+    let dev = cfg!(debug_assertions)
+        && url.scheme() == "http"
+        && url.host_str() == Some("127.0.0.1")
+        && url.port() == Some(1426);
+    app || dev
 }
 fn main() {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--telegram-worker")) { return telegram::run(); }
@@ -470,7 +439,6 @@ fn main() {
                 active_account: Mutex::new(None),
                 note_open: Mutex::new(false),
                 modal_open: Mutex::new(false),
-                unread_map: Mutex::new(HashMap::new()),
                 data_dir,
             });
 
@@ -481,7 +449,8 @@ fn main() {
                 .build()?;
 
             let shell = win.add_child(
-                WebviewBuilder::new("shell", WebviewUrl::App("index.html".into())),
+                WebviewBuilder::new("shell", WebviewUrl::App("index.html".into()))
+                    .on_navigation(local_ui),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(1360.0, 860.0),
             )?;
@@ -513,17 +482,8 @@ fn main() {
             switch_account,
             reorder_accounts,
             delete_account,
-
-
-
-
-
-
-
             toggle_note_panel,
             set_modal_open,
-            sync_unread,
-            open_unified_chat,
             get_notes,
             add_note,
             toggle_pin_note,

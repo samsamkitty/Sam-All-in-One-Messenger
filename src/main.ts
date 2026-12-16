@@ -20,7 +20,6 @@ interface UnifiedMessage {
 interface Note { id: number; source: string; content: string; pinned: boolean; created_at: string; }
 
 const { invoke } = window.__TAURI__.core;
-const { listen } = window.__TAURI__.event;
 
 let accounts: Account[] = [];
 let activeId = "";
@@ -318,11 +317,7 @@ function navigate(id: string | null, message?: UnifiedMessage) {
     renderRail();
     if (unsupported) throw new Error("Tài khoản " + account.name + " đang trỏ nhầm tới Signal. Cần cấu hình lại dịch vụ.");
     if (!local) {
-      if (message) {
-        await invoke("open_unified_chat", { accountId: id, chatKey: message.chat_key, sender: message.sender });
-      } else {
-        await invoke("switch_account", { accountId: id });
-      }
+      await invoke("switch_account", { accountId: id });
       if (!document.getElementById("add-modal")?.hasAttribute("open")) {
         await invoke("set_modal_open", { open: false });
       }
@@ -434,7 +429,6 @@ function closeToolWorkspace() {
 
 const nativePlatforms = new Set(["qqmail_cli", "telegram", "zalo", "whatsapp", "signal"]);
 const nativeChatViews = new Map<string, NativeChatView | QQMailView>();
-let webFeed: UnifiedMessage[] = [];
 
 function chatView(account: Account) {
   let view = nativeChatViews.get(account.id);
@@ -446,7 +440,7 @@ function chatView(account: Account) {
 }
 
 function renderUnifiedFeed() {
-  const feed = [...webFeed, ...Array.from(nativeChatViews.values()).flatMap(v => v.feed())];
+  const feed = Array.from(nativeChatViews.values()).flatMap(v => v.feed());
   const listEl = document.getElementById("unified-list")!;
   const totalEl = document.getElementById("unread-total")!;
   unreadCounts = {};
@@ -548,10 +542,6 @@ async function bootstrap() {
   bindShell();
   accounts = await invoke<Account[]>("get_accounts");
   renderRail();
-  await listen<UnifiedMessage[]>("unified-feed-updated", (event) => {
-    webFeed = event.payload;
-    renderUnifiedFeed();
-  });
   await enterApp();
 }
 
@@ -684,7 +674,6 @@ function confirmRemoval(acc: Account) {
       const removedActive = activeId === acc.id;
       nativeChatViews.get(acc.id)?.dispose();
       nativeChatViews.delete(acc.id);
-      webFeed = webFeed.filter(item => item.account_id !== acc.id);
       accounts = accounts.filter(a => a.id !== acc.id);
       if (removedActive) activeId = accounts[0]?.id || "";
       dialog.close();

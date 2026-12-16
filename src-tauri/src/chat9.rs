@@ -59,6 +59,8 @@ pub async fn sam_chat(
         let paths = tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_default())
             .await
             .map_err(|e| e.to_string())?;
+        let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+        crate::clip::grant(&paths);
         return Ok(json!(paths));
     }
     tauri::async_runtime::spawn_blocking(move||->Result<Value,String>{
@@ -130,6 +132,9 @@ end run"#,&title]).output().map_err(err)?;
  let dropped_paths: Option<Vec<String>> = data["detail"]["paths"].as_array().map(|arr| {
     arr.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()
  });
+ if dropped_paths.as_ref().is_some_and(|p| !p.iter().all(|p| crate::clip::granted(p))) {
+    return Err("Chỉ gửi được tệp bạn vừa kéo thả hoặc dán.".into());
+ }
  if telegram_file || signal_file || zalo_files {
  let files: Vec<String> = if let Some(paths) = dropped_paths.as_ref() {
     paths.clone()

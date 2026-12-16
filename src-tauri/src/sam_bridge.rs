@@ -17,7 +17,6 @@ pub fn sam_release(webview: Webview, ids: Vec<String>) -> Result<Vec<String>, St
                 continue;
             }
         }
-        state.unread_map.lock().unwrap().remove(&id);
         closed.push(id);
     }
     Ok(closed)

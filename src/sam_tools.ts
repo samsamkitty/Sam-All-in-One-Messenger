@@ -387,8 +387,12 @@ export const SAM_TOOLS: SamToolItem[] = [
         const amt = (el.querySelector("#qr-amt") as HTMLInputElement).value.trim();
         const msg = encodeURIComponent((el.querySelector("#qr-msg") as HTMLInputElement).value.trim());
         if (!acc) return;
-        const url = `https://img.vietqr.io/image/${bank}-${encodeURIComponent(acc)}-compact2.png?amount=${amt}&addInfo=${msg}`;
-        el.querySelector("#qr-preview")!.innerHTML = `<img src="${url}" alt="VietQR" style="width:230px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);" />`;
+        const url = `https://img.vietqr.io/image/${encodeURIComponent(bank)}-${encodeURIComponent(acc)}-compact2.png?amount=${encodeURIComponent(amt)}&addInfo=${msg}`;
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = "VietQR";
+        img.style.cssText = "width:230px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);";
+        el.querySelector("#qr-preview")!.replaceChildren(img);
       });
     },
   },
@@ -1922,7 +1926,7 @@ const EXTRA_VARIANTS: { id: string; cat: string; title: string; desc: string; pl
   { id: "v-txt-reverse", cat: "Văn bản", title: "Đảo ngược chuỗi & Đảo thứ tự dòng", desc: "Đảo ngược toàn bộ ký tự hoặc lật ngược thứ tự từ dưới lên trên.", placeholder: "Nhập văn bản...", label: "Đảo thứ tự dòng", fn: (v) => nativeTool("lines", v, "reverse") },
   { id: "v-txt-camelcase", cat: "Lập trình", title: "Chuyển đổi tên biến (camelCase / snake_case / kebab-case)", desc: "Chuẩn hóa tên biến lập trình theo nhiều quy ước đặt tên khác nhau.", placeholder: "user profile settings", label: "Chuyển sang snake_case", fn: (v) => removeVietnameseTones(v).trim().toLowerCase().replace(/[^a-z0-9]+/g, "_") },
   { id: "v-txt-kebabcase", cat: "Lập trình", title: "Chuyển chuỗi sang kebab-case (CSS / File)", desc: "Biến cụm từ thành dạng chữ thường nối bằng dấu gạch ngang.", placeholder: "Primary Button Style", label: "Chuyển sang kebab-case", fn: (v) => removeVietnameseTones(v).trim().toLowerCase().replace(/[^a-z0-9]+/g, "-") },
-  { id: "v-txt-strip-html", cat: "Văn bản", title: "Xóa thẻ HTML lấy văn bản thuần", desc: "Loại bỏ toàn bộ mã thẻ HTML (<p>, <div>, <span>...) giữ lại nội dung chữ.", placeholder: "<p>Xin chào <b>Sam</b></p>", label: "Lọc lấy chữ thuần", fn: (v) => { const d = document.createElement("div"); d.innerHTML = v; return d.textContent || ""; } },
+  { id: "v-txt-strip-html", cat: "Văn bản", title: "Xóa thẻ HTML lấy văn bản thuần", desc: "Loại bỏ toàn bộ mã thẻ HTML (<p>, <div>, <span>...) giữ lại nội dung chữ.", placeholder: "<p>Xin chào <b>Sam</b></p>", label: "Lọc lấy chữ thuần", fn: (v) => new DOMParser().parseFromString(v, "text/html").body.textContent || "" },
   { id: "v-txt-word-freq", cat: "Văn bản", title: "Thống kê tần suất từ xuất hiện nhiều nhất", desc: "Đếm số lần lặp lại của từng từ trong bài viết để tối ưu nội dung.", placeholder: "Dán đoạn văn bản...", label: "Phân tích tần suất từ", fn: (v) => { const map: Record<string, number> = {}; v.toLowerCase().replace(/[.,!?;:()"']/g, "").split(/\s+/).filter(Boolean).forEach((w) => (map[w] = (map[w] || 0) + 1)); return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([w, c]) => `• "${w}": ${c} lần`).join("\n"); } },
   { id: "v-sec-pw-check", cat: "Bảo mật & Tiện ích", title: "Kiểm tra độ mạnh của mật khẩu", desc: "Đánh giá mức độ an toàn của mật khẩu dựa trên độ dài và độ phức tạp ký tự.", placeholder: "Nhập mật khẩu cần kiểm tra...", label: "Đánh giá độ mạnh", fn: (v) => { let score = 0; if (v.length >= 8) score++; if (v.length >= 12) score++; if (/[A-Z]/.test(v)) score++; if (/[0-9]/.test(v)) score++; if (/[^A-Za-z0-9]/.test(v)) score++; const levels = ["Rất yếu", "Yếu", "Trung bình", "Khá mạnh", "Mạnh", "Rất mạnh (An toàn cao)"]; return `• Độ dài: ${v.length} ký tự\n• Đánh giá: ${levels[score]} (${score}/5 điểm)`; } },
   { id: "v-sec-hex-str", cat: "Lập trình", title: "Chuyển đổi Văn bản ↔ Mã Hex (UTF-8)", desc: "Biến chuỗi ký tự thành dãy byte thập lục phân (Hex) và ngược lại.", placeholder: "Nhập văn bản...", label: "Chuyển sang Hex", fn: (v) => nativeTool("hex", v, "") },
