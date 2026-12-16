@@ -5,7 +5,7 @@
 <br />
 <br />
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.2_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.2/Sam-AIO_0.2.2_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.3_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.3/Sam-AIO_0.2.3_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
@@ -160,7 +160,7 @@ Dữ liệu nằm ngoài gói ứng dụng (`~/Library/Application Support/com.s
 
 ## 📦 Cài đặt
 
-1. Tải trực tiếp [**Sam-AIO_0.2.2_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.2/Sam-AIO_0.2.2_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
+1. Tải trực tiếp [**Sam-AIO_0.2.3_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.3/Sam-AIO_0.2.3_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
 2. Mở `.dmg`, kéo **Sam-AIO.app** vào **Applications**.
 
 > [!TIP]
@@ -240,7 +240,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
-| **`main` (mới nhất)** | Chẩn đoán Signal worker (`worker.log` quyền `0600`, xoay vòng `1 MB`, không ghi tin/khóa/QR) · phân tách rõ lỗi khởi động (mở DB vs đọc phiên) · lỗi `purge`/JSON hỏng không làm sập worker · GitHub Actions CI macOS (`15` test + release build + smoke test QR) — đóng góp bởi [@kng1394](https://github.com/kng1394) (`Ti`) |
+| **0.2.3** | Chẩn đoán Signal worker (`worker.log` quyền `0600`, xoay vòng `1 MB`, không ghi tin/khóa/QR) · phân tách rõ lỗi khởi động (mở DB vs đọc phiên) · lỗi `purge`/JSON hỏng không làm sập worker · GitHub Actions CI macOS (`15` test + release build + smoke test QR) — đóng góp bởi [@kng1394](https://github.com/kng1394) (`Ti`) |
 | **0.2.2** | Signal nhận diện thiết bị bị ngắt liên kết (`401`/`403`) & mất mạng lúc khởi động: vẫn mở đọc lịch sử cũ, hiện cảnh báo rõ + nút **Đăng xuất** để quét QR lại, không sập màn hình lỗi hay spam reconnect |
 | **0.2.1** | Signal **@tag thành viên** · Signal worker không chặn, phát hiện ngủ bằng đồng hồ wall vs monotonic, gửi không trùng tin · khóa IPC cho trang ngoài + `shell()` trên 18/18 lệnh · CSP · cấp quyền theo đường dẫn tệp · `umask 077` · mã hóa bản sao lưu Zalo cũ · vá toàn bộ RustSec (`rusqlite 0.43`, `tungstenite 0.30`, `zip 9`, `curve25519-dalek 5`, `jxl-oxide 0.12`, `serde_json 1.0.157`) |
 | **0.2.0** | 4 lõi chat Rust · giao diện Obsidian Signal · chuyển hội thoại `O(1)` · trình xem ảnh dock dưới · WhatsApp Desktop parity · Telegram + Nicegram features · Messenger WebView cô lập · 111 công cụ Sam-Tool |
