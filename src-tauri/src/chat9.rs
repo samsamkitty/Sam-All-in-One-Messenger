@@ -22,6 +22,20 @@ impl Drop for Worker {
         let _ = self.child.wait();
     }
 }
+/// The Signal worker's diagnostics (`worker.log` in its profile, owner-only via the app umask).
+/// Rotated at 1 MB so it never grows unbounded.
+fn worker_log(dir: &std::path::Path) -> Stdio {
+    let path = dir.join("worker.log");
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > 1 << 20) {
+        let _ = std::fs::rename(&path, dir.join("worker.log.1"));
+    }
+    let _ = std::fs::create_dir_all(dir);
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_or_else(|_| Stdio::null(), Stdio::from)
+}
 #[derive(Default)]
 pub struct Chats(Mutex<HashMap<String, Worker>>);
 impl Chats {
@@ -208,6 +222,7 @@ return paths"#);
  std::fs::set_permissions(&base,std::fs::Permissions::from_mode(0o700)).map_err(err)?;
  let base=base.join("local-v2").join(&platform);
  let key=crate::local_key::load(&base)?;
+ let stderr=if name=="sam-signal"{worker_log(&base)}else{Stdio::null()};
  let mut cmd=if name=="localchat" {
     let mut c=Command::new(std::env::current_exe().map_err(err)?);
     c.arg(format!("--{platform}-worker")).arg(&profile);
@@ -222,7 +237,7 @@ return paths"#);
     cmd.arg(base);
     None
  };
- let mut child=cmd.env_remove("SAM_TG_HASH").env_remove("SAM_TG_ID").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(err)?;
+ let mut child=cmd.env_remove("SAM_TG_HASH").env_remove("SAM_TG_ID").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(stderr).spawn().map_err(err)?;
  child.stdin.as_mut().ok_or("stdin")?.write_all(key.as_bytes()).map_err(err)?;
  if let Some((_,media_key))=&playback {child.stdin.as_mut().ok_or("stdin")?.write_all(media_key).map_err(err)?; }
  let out=child.stdout.take().ok_or("stdout")?;

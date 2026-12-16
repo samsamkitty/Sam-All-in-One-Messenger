@@ -63,6 +63,18 @@ fn op_limit(op: &str) -> Duration {
         _ => 30,
     })
 }
+/// Diagnostics on stderr, which the app appends to the profile's `worker.log`.
+/// Never log message text, keys or provisioning links.
+macro_rules! diag {
+    // Unlike eprintln!, a full disk must not panic the worker.
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stderr(), "[{}] {}", now() / 1000, format_args!($($arg)*));
+    }};
+}
+const FAILED: &str = "Không kết nối được Signal. Kiểm tra mạng và trạng thái thiết bị liên kết.";
+const DB_FAILED: &str = "Không mở được dữ liệu Signal trên máy. Bấm Kết nối lại để thử lại.";
+const SESSION_FAILED: &str = "Không đọc được phiên Signal đã lưu trên máy. Bấm Kết nối lại để thử lại.";
 /// Signal returns HTTP 401/403 on the WebSocket handshake or API when this
 /// linked device was removed on the primary phone.
 fn is_unlinked_error(debug: &str) -> bool {
@@ -1569,16 +1581,21 @@ async fn run() -> Result<()> {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/'))
     );
     let mut lines = stdin.lines();
-    let (store, db) = database(&path, password).await?;
+    let (store, db) = database(&path, password).await.context(UserMsg(DB_FAILED.into()))?;
     let mut client = if store.is_registered().await {
-        Manager::load_registered(store.clone()).await?
+        Manager::load_registered(store.clone())
+            .await
+            .context(UserMsg(SESSION_FAILED.into()))?
     } else {
         emit("signedOut", Value::Null);
         loop {
             let Some(line) = lines.next_line().await? else {
                 return Ok(());
             };
-            let q: Value = serde_json::from_str(&line)?;
+            let Ok(q) = serde_json::from_str::<Value>(&line) else {
+                diag!("ignored malformed command");
+                continue;
+            };
             if q["op"] != "signin" {
                 emit(
                     "reply",
@@ -1590,9 +1607,14 @@ async fn run() -> Result<()> {
             match tokio::time::timeout(Duration::from_secs(180), link(store.clone())).await {
                 Ok(Ok(c)) => break c,
                 _ if store.is_registered().await => {
-                    break Manager::load_registered(store.clone()).await?;
+                    break Manager::load_registered(store.clone())
+                        .await
+                        .context(UserMsg(SESSION_FAILED.into()))?;
                 }
-                Ok(Err(_)) => emit("qr", json!({"state":"error"})),
+                Ok(Err(e)) => {
+                    diag!("link failed: {e:#}");
+                    emit("qr", json!({"state":"error"}))
+                }
                 Err(_) => emit("qr", json!({"state":"expired"})),
             }
         }
@@ -1602,7 +1624,13 @@ async fn run() -> Result<()> {
         emit("qr", json!({"state":"transferring"}));
         status=Some(match tokio::time::timeout(Duration::from_secs(600),transfer::receive(&client,&db,key)).await {
             Ok(Ok(n))=>format!("Đã nhập {n} tin nhắn Signal."),
-            _=>"Không nhận được lịch sử Signal. Hãy giữ điện thoại kết nối và chọn chuyển lịch sử khi liên kết profile mới.".into()
+            r=>{
+                match r {
+                    Ok(Err(e))=>diag!("history transfer failed: {e:#}"),
+                    _=>diag!("history transfer timed out"),
+                }
+                "Không nhận được lịch sử Signal. Hãy giữ điện thoại kết nối và chọn chuyển lịch sử khi liên kết profile mới.".into()
+            }
         });
     }
     let me = client.registration_data().service_ids.aci().into();
@@ -1632,7 +1660,15 @@ async fn run() -> Result<()> {
                 let job = async {
                     if sending { outbound(&mut m, &t, &q).await } else { control(&mut m, me, &t, &q).await }
                 };
-                match tokio::time::timeout(op_limit(op), job).await {
+                let res = tokio::time::timeout(op_limit(op), job).await;
+                if !matches!(op, "typing" | "receipt") {
+                    match &res {
+                        Ok(Err(e)) => diag!("{op} failed: {e:#}"),
+                        Err(_) => diag!("{op} timed out"),
+                        Ok(Ok(())) => {}
+                    }
+                }
+                match res {
                     Ok(Ok(())) => {
                         reply(&q, Value::Null);
                         if !matches!(op, "typing" | "receipt") {
@@ -1666,17 +1702,23 @@ async fn run() -> Result<()> {
     let mut stream = match tokio::time::timeout(Duration::from_secs(20), client.receive_messages()).await {
         Ok(Ok(s)) => Some(s.boxed_local()),
         Ok(Err(e)) if is_unlinked_error(&format!("{e:?}")) => {
+            diag!("connect rejected: {e:?}");
             if matches!(
                 tokio::time::timeout(Duration::from_secs(8), client.whoami()).await,
                 Ok(Err(w)) if is_unlinked_error(&format!("{w:?}"))
             ) {
+                diag!("device is unlinked");
                 unlinked = true;
             } else {
                 reconnect_now = true;
             }
             None
         }
-        _ => {
+        res => {
+            match res {
+                Ok(Err(e)) => diag!("connect failed: {e:?}"),
+                _ => diag!("connect timed out"),
+            }
             reconnect_now = true;
             None
         }
@@ -1722,15 +1764,18 @@ async fn run() -> Result<()> {
                             return;
                         }
                         Ok(Err(e)) if is_unlinked_error(&format!("{e:?}")) => {
+                            diag!("reconnect rejected: {e:?}");
                             if matches!(
                                 tokio::time::timeout(Duration::from_secs(8), c.whoami()).await,
                                 Ok(Err(w)) if is_unlinked_error(&format!("{w:?}"))
                             ) {
+                                diag!("device is unlinked");
                                 let _ = tx.send(None);
                                 return;
                             }
                         }
-                        _ => {}
+                        Ok(Err(e)) => diag!("reconnect failed: {e:?}"),
+                        Err(_) => diag!("reconnect timed out"),
                     }
                     tokio::time::sleep(Duration::from_secs(wait)).await;
                     wait = (wait * 2).min(15);
@@ -1764,12 +1809,20 @@ async fn run() -> Result<()> {
             } else {
                 missed_pings += 1;
                 reconnect_now = missed_pings >= 2;
+                if reconnect_now {
+                    diag!("keep-alive failed twice, reconnecting");
+                }
             }
         },
         _=expiry.tick()=>{
-            if purge(&inbox.db).await? {
-                inbox.summaries.clear();
-                emit("expiredMessages",Value::Null);
+            // A busy or locked database must not take the whole worker down.
+            match purge(&inbox.db).await {
+                Ok(true) => {
+                    inbox.summaries.clear();
+                    emit("expiredMessages",Value::Null);
+                }
+                Ok(false) => {}
+                Err(e) => diag!("purge failed: {e:#}"),
             }
         },
         _=flush.tick()=>{if std::mem::take(&mut dirty) {emit("changed",Value::Null);}},
@@ -1781,6 +1834,7 @@ async fn run() -> Result<()> {
             if unlinked {
                 // Keep local history readable without hammering Signal with dead credentials.
             } else if woke {
+                diag!("woke from sleep, reconnecting");
                 reconnect_now = true;
             } else if !pinging && !reconnecting && last_activity.elapsed() >= Duration::from_secs(30) {
                 pinging = true;
@@ -1855,13 +1909,17 @@ async fn run() -> Result<()> {
             }
         },
         None=>{
+            diag!("message stream closed, reconnecting");
             stream = None;
             reconnect_now = true;
         }
         },
         line=lines.next_line()=>{
         let Some(line)=line? else{return Ok(())};
-        let q:Value=serde_json::from_str(&line)?;
+        let Ok(q)=serde_json::from_str::<Value>(&line) else{
+            diag!("ignored malformed command");
+            continue;
+        };
         let thread=inbox.peers.get(q["id"].as_str().unwrap_or("")).cloned();
         let op=q["op"].as_str().unwrap_or("");
         if op=="read" {
@@ -1941,7 +1999,13 @@ async fn run() -> Result<()> {
         emit("relink",if matches!(remote,Ok(Ok(()))){json!("Liên kết lại Signal bằng mã QR")}else{json!("Đã đăng xuất cục bộ. Hãy gỡ Sam-AIO trong Thiết bị đã liên kết trên điện thoại.")});
         return Ok(())
         }
-        match tokio::time::timeout(Duration::from_secs(30), inbox.request(&mut client,&q)).await{
+        let res=tokio::time::timeout(Duration::from_secs(30), inbox.request(&mut client,&q)).await;
+        match &res{
+        Ok(Err(e))=>diag!("{} failed: {e:#}",q["op"]),
+        Err(_)=>diag!("{} timed out",q["op"]),
+        Ok(Ok(_))=>{}
+        }
+        match res{
         Ok(Ok(data))=>reply(&q,data),
         Ok(Err(_)) if q["op"]=="newPeer"=>fail(&q,"Không tra được Signal. Kiểm tra tên đầy đủ có đuôi số hoặc số điện thoại quốc tế."),
         _=>fail(&q,"Không thực hiện được thao tác Signal. Kiểm tra kết nối và thử lại."),
@@ -1950,20 +2014,33 @@ async fn run() -> Result<()> {
         }
     }
 }
+/// Startup stages tag their errors with a [`UserMsg`]; anything else gets the generic text.
+fn failure_text(e: &anyhow::Error) -> String {
+    e.downcast_ref::<UserMsg>()
+        .map(|m| m.0.clone())
+        .unwrap_or_else(|| user_text(e, FAILED))
+}
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    diag!("sam-signal {} starting", env!("CARGO_PKG_VERSION"));
     if let Err(e) = tokio::task::LocalSet::new().run_until(run()).await {
-        eprintln!("sam-signal error: {e:#}");
-        emit(
-            "failed",
-            json!("Không kết nối được Signal. Kiểm tra mạng và trạng thái thiết bị liên kết."),
-        );
+        diag!("fatal: {e:#}");
+        emit("failed", json!(failure_text(&e)));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn startup_failures_name_the_stage() {
+        let db = Err::<(), _>(anyhow::anyhow!("file is not a database"))
+            .context(UserMsg(DB_FAILED.into()))
+            .unwrap_err();
+        assert_eq!(failure_text(&db), DB_FAILED);
+        assert_eq!(failure_text(&anyhow::anyhow!("socket closed")), FAILED);
+    }
 
     #[test]
     fn detects_unlinked_auth_errors() {

@@ -1,0 +1,35 @@
+name: signal-ci
+on:
+  pull_request:
+    paths:
+      - "signal-worker/**"
+      - ".github/workflows/signal-ci.yml"
+      - ".github/signal-smoke.py"
+  push:
+    branches-ignore: [main]
+    paths:
+      - "signal-worker/**"
+      - ".github/workflows/signal-ci.yml"
+      - ".github/signal-smoke.py"
+  workflow_dispatch:
+
+jobs:
+  # The worker has no macOS-only code; Linux runners are always available,
+  # hosted macOS arm64 runners often sit in the queue until the job is cancelled.
+  worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install protoc
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: signal-worker
+      - name: Tests
+        run: cargo test --locked --manifest-path signal-worker/Cargo.toml
+      - name: Release build
+        run: cargo build --locked --release --manifest-path signal-worker/Cargo.toml
+      - name: Smoke test (Signal accepts a new link request)
+        run: python3 .github/signal-smoke.py signal-worker/target/release/sam-signal
