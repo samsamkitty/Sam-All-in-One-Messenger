@@ -14,16 +14,16 @@ on:
   workflow_dispatch:
 
 jobs:
-  # The worker has no macOS-only code; Linux runners are always available,
-  # hosted macOS arm64 runners often sit in the queue until the job is cancelled.
+  # macOS on purpose: on Linux bundled SQLCipher links system libcrypto, which
+  # clashes with BoringSSL's libcrypto.a (EVP_MAC_* undefined). macOS uses CommonCrypto.
   worker:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Install protoc
-        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+        run: brew install protobuf
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: signal-worker
