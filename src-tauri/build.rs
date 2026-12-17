@@ -4,6 +4,7 @@ fn main() {
     // Presage and the main app require incompatible versions of libsqlite3-sys.
     for path in [
         "../signal-worker/src",
+        "../signal-worker/vendor",
         "../signal-worker/Cargo.toml",
         "../signal-worker/Cargo.lock",
     ] {

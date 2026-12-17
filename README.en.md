@@ -5,7 +5,7 @@
 <br />
 <br />
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.4_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.4/Sam-AIO_0.2.4_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.5_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.5/Sam-AIO_0.2.5_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-security-model)
@@ -160,7 +160,7 @@ User data lives strictly outside the app bundle (`~/Library/Application Support/
 
 ## 📦 Installation
 
-1. Download [**Sam-AIO_0.2.4_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.4/Sam-AIO_0.2.4_aarch64.dmg) directly or browse all versions on [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
+1. Download [**Sam-AIO_0.2.5_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.5/Sam-AIO_0.2.5_aarch64.dmg) directly or browse all versions on [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
 2. Open the `.dmg` and drag **Sam-AIO.app** into **Applications**.
 
 > [!TIP]
@@ -219,7 +219,8 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 │   ├── qqmail.ts           # two-pane QQ Mail reader
 │   └── sam_tools.ts        # 111 offline utilities
 ├── signal-worker/          # Signal sidecar (sam-signal)
-│   └── src/{main,groups,media,transfer}.rs
+│   ├── src/{main,groups,media,transfer}.rs
+│   └── vendor/libsignal-service-rs/  # per-recipient 429 group cooldown patch
 └── src-tauri/              # Rust backend (Tauri v2)
     ├── build.rs            # builds sam-signal, bundles qqmail-cli & Telegram API config
     ├── capabilities/       # IPC restricted strictly to shell UI
@@ -240,6 +241,7 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 
 | Version | Highlights |
 | :--- | :--- |
+| **0.2.5** | Per-recipient **HTTP 429 cooldown** inside `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, honors `Retry-After` `PT600S`, skips cooling-down group members with zero `get_pre_key` spam or stalls) · stop blind 500ms retries on `RateLimitExceeded` |
 | **0.2.4** | Fix Signal group sends & edits getting stuck on `Unconfirmed` despite reaching mobile (handle single-member partial group errors in `send_group_body`, auto `clear_sessions` on `UntrustedIdentity`, save locally, and log raw errors to `worker.log`) |
 | **0.2.3** | Signal worker diagnostics (`worker.log`, mode `0600`, rotated at `1 MB`, never logs messages/keys/QR) · stage-specific startup failure messages (DB vs saved session) · non-fatal `purge` & malformed JSON handling · macOS GitHub Actions CI (`15` tests + release build + live QR smoke test) — contributed by [@kng1394](https://github.com/kng1394) (`Ti`) |
 | **0.2.2** | Graceful Signal handling for unlinked devices (`401`/`403`) & offline startups: local history stays readable, clear banner + one-click **Log Out** to re-scan QR, zero error-screen crashes or reconnect spam |
@@ -264,7 +266,7 @@ Sam-AIO stands on the shoulders of giants. Full credit and gratitude to the upst
 | :--- | :--- | :--- | :--- |
 | **[zalux-r](https://github.com/todo-laterx/zalux-r)** | Zalux contributors (`todo-laterx`) | Rust Zalo protocol & app core (`src-tauri/zalux/`, derived from `d4e486d` with patches up to `b731a62` — see [NOTICE.md](src-tauri/zalux/NOTICE.md)). | `GPL-3.0-only` |
 | **[grammers](https://github.com/Lonami/grammers)** | Lonami & contributors (`v0.12.0`) | Pure Rust MTProto client for Telegram (`grammers-client`, `grammers-session`). | `MIT` / `Apache-2.0` |
-| **[presage](https://github.com/whisperfish/presage)** | Whisperfish & Presage contributors (`81815abf`) | Pure Rust Signal client (`presage`, `presage-store-sqlite`) & SQLCipher `rusqlite` fork. | `AGPL-3.0` |
+| **[presage](https://github.com/whisperfish/presage)** & **[libsignal-service-rs](https://github.com/whisperfish/libsignal-service-rs)** | Whisperfish & Presage contributors (`81815abf`, `e4b545d5`) | Pure Rust Signal client (`presage`, `presage-store-sqlite`), SQLCipher `rusqlite` fork & local 429 cooldown patch at `signal-worker/vendor/libsignal-service-rs`. | `AGPL-3.0` |
 | **[libsignal](https://github.com/signalapp/libsignal)** & **[SparsePostQuantumRatchet](https://github.com/signalapp/SparsePostQuantumRatchet)** | Signal Messenger (`v0.108.2`, `v1.7.0`) | Signal E2EE cryptography, backup & account key decryption, plus **[signalapp/boring](https://github.com/signalapp/boring)** (`signal-v5.4.0`). | `AGPL-3.0` |
 | **[homun-app/wa-rs](https://github.com/homun-app/wa-rs)** *(fork of **[oxidezap/whatsapp-rust](https://github.com/oxidezap/whatsapp-rust)**)* | Homun & OxideZap contributors (`e305789`) | Pure Rust WhatsApp Multi-Device protocol core (`whatsapp-rust`, `whatsapp-rust-sqlite-storage`). | Per upstream |
 | **[qqmail-cli](https://github.com/situker/qqmail-cli)** | `situker` | QQ Mail CLI reader (JSON schema v1 + Keychain). | Per upstream |

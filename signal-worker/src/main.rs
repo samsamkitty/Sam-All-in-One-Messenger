@@ -18,6 +18,7 @@ use presage::{
         configuration::SignalServers,
         content::{Content, ContentBody, DataMessage, GroupContextV2, Metadata},
         protocol::ServiceId,
+        push_service::ServiceError,
         sender::{AttachmentSpec, MessageSenderError},
     },
     manager::Registered,
@@ -187,7 +188,13 @@ async fn deliver_with_retry(m: &mut Client, t: &Thread, d: DataMessage, ts: u64)
     let attempt = Duration::from_secs(25);
     match tokio::time::timeout(attempt, deliver(m, t, d.clone(), ts)).await {
         Ok(Ok(())) => return Ok(()),
-        Ok(Err(e)) => diag!("deliver attempt 1 failed: {e:?}"),
+        Ok(Err(e)) => {
+            diag!("deliver attempt 1 failed: {e:?}");
+            // Never hammer Signal's 429 rate limit again 500ms later.
+            if format!("{e:?}").contains("RateLimitExceeded") {
+                return Err(user("Signal đang giới hạn tốc độ gửi. Chờ vài phút rồi thử lại."));
+            }
+        }
         Err(_) => diag!("deliver attempt 1 timed out"),
     }
     tokio::time::sleep(Duration::from_millis(500)).await;
@@ -216,6 +223,7 @@ fn is_partial_group_member_error(err: &MessageSenderError) -> bool {
             | MessageSenderError::ProtocolError(_)
             | MessageSenderError::InvalidPrivateKey(_)
             | MessageSenderError::InvalidDeviceId(_)
+            | MessageSenderError::ServiceError(ServiceError::RateLimitExceeded { .. })
     )
 }
 
@@ -2104,6 +2112,12 @@ mod tests {
         assert!(is_partial_group_member_error(&MessageSenderError::UntrustedIdentity {
             address: contact(1),
         }));
+        assert!(is_partial_group_member_error(&MessageSenderError::ServiceError(
+            ServiceError::RateLimitExceeded { retry_after: None },
+        )));
+        assert!(!is_partial_group_member_error(&MessageSenderError::ServiceError(
+            ServiceError::Unauthorized,
+        )));
         assert!(!is_partial_group_member_error(&MessageSenderError::ProofRequired {
             token: "t".into(),
             options: vec![],

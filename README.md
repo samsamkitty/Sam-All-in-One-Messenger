@@ -5,7 +5,7 @@
 <br />
 <br />
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.4_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.4/Sam-AIO_0.2.4_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.5_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.5/Sam-AIO_0.2.5_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
@@ -160,7 +160,7 @@ Dữ liệu nằm ngoài gói ứng dụng (`~/Library/Application Support/com.s
 
 ## 📦 Cài đặt
 
-1. Tải trực tiếp [**Sam-AIO_0.2.4_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.4/Sam-AIO_0.2.4_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
+1. Tải trực tiếp [**Sam-AIO_0.2.5_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.5/Sam-AIO_0.2.5_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
 2. Mở `.dmg`, kéo **Sam-AIO.app** vào **Applications**.
 
 > [!TIP]
@@ -219,7 +219,8 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 │   ├── qqmail.ts           # QQ Mail 2 cột
 │   └── sam_tools.ts        # 111 công cụ offline
 ├── signal-worker/          # sidecar Signal (sam-signal)
-│   └── src/{main,groups,media,transfer}.rs
+│   ├── src/{main,groups,media,transfer}.rs
+│   └── vendor/libsignal-service-rs/  # bản vá cooldown 429 theo thành viên nhóm
 └── src-tauri/              # backend Rust (Tauri v2)
     ├── build.rs            # build sam-signal, nhúng qqmail-cli & cấu hình Telegram
     ├── capabilities/       # IPC chỉ cho shell UI
@@ -240,6 +241,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
+| **0.2.5** | Bổ sung **cooldown HTTP 429 theo từng thành viên nhóm** ngay trong `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, tuân thủ `Retry-After` `PT600S`, bỏ qua thành viên đang cooldown mà không spam `get_pre_key` hay làm kẹt nhóm) · dừng retry mù 500ms khi dính `RateLimitExceeded` |
 | **0.2.4** | Sửa lỗi gửi & sửa tin nhóm Signal bị kẹt `Chưa xác nhận` dù đã sang mobile (xử lý lỗi cục bộ 1 thành viên trong `send_group_body`, tự `clear_sessions` khi `UntrustedIdentity`, lưu cục bộ & ghi đầy đủ lỗi gốc ra `worker.log`) |
 | **0.2.3** | Chẩn đoán Signal worker (`worker.log` quyền `0600`, xoay vòng `1 MB`, không ghi tin/khóa/QR) · phân tách rõ lỗi khởi động (mở DB vs đọc phiên) · lỗi `purge`/JSON hỏng không làm sập worker · GitHub Actions CI macOS (`15` test + release build + smoke test QR) — đóng góp bởi [@kng1394](https://github.com/kng1394) (`Ti`) |
 | **0.2.2** | Signal nhận diện thiết bị bị ngắt liên kết (`401`/`403`) & mất mạng lúc khởi động: vẫn mở đọc lịch sử cũ, hiện cảnh báo rõ + nút **Đăng xuất** để quét QR lại, không sập màn hình lỗi hay spam reconnect |
@@ -264,7 +266,7 @@ Sam-AIO đứng trên vai những người khổng lồ. Xin cảm ơn và tôn 
 | :--- | :--- | :--- | :--- |
 | **[zalux-r](https://github.com/todo-laterx/zalux-r)** | Zalux contributors (`todo-laterx`) | Lõi giao thức & ứng dụng Zalo bằng Rust (`src-tauri/zalux/`, kế thừa từ `d4e486d` kèm bản vá tới `b731a62` — xem [NOTICE.md](src-tauri/zalux/NOTICE.md)). | `GPL-3.0-only` |
 | **[grammers](https://github.com/Lonami/grammers)** | Lonami & contributors (`v0.12.0`) | Thư viện MTProto thuần Rust cho Telegram (`grammers-client`, `grammers-session`). | `MIT` / `Apache-2.0` |
-| **[presage](https://github.com/whisperfish/presage)** | Whisperfish & Presage contributors (`81815abf`) | Client Signal thuần Rust (`presage`, `presage-store-sqlite`) & fork `rusqlite` SQLCipher. | `AGPL-3.0` |
+| **[presage](https://github.com/whisperfish/presage)** & **[libsignal-service-rs](https://github.com/whisperfish/libsignal-service-rs)** | Whisperfish & Presage contributors (`81815abf`, `e4b545d5`) | Client Signal thuần Rust (`presage`, `presage-store-sqlite`), fork `rusqlite` SQLCipher & bản vá cooldown 429 cục bộ tại `signal-worker/vendor/libsignal-service-rs`. | `AGPL-3.0` |
 | **[libsignal](https://github.com/signalapp/libsignal)** & **[SparsePostQuantumRatchet](https://github.com/signalapp/SparsePostQuantumRatchet)** | Signal Messenger (`v0.108.2`, `v1.7.0`) | Mật mã đầu cuối, backup & giải mã khóa tài khoản Signal, kèm **[signalapp/boring](https://github.com/signalapp/boring)** (`signal-v5.4.0`). | `AGPL-3.0` |
 | **[homun-app/wa-rs](https://github.com/homun-app/wa-rs)** *(từ **[oxidezap/whatsapp-rust](https://github.com/oxidezap/whatsapp-rust)**)* | Homun & OxideZap contributors (`e305789`) | Lõi giao thức WhatsApp Multi-Device thuần Rust (`whatsapp-rust`, `whatsapp-rust-sqlite-storage`). | Theo repo gốc |
 | **[qqmail-cli](https://github.com/situker/qqmail-cli)** | `situker` | Công cụ đọc thư QQ Mail (JSON schema v1 + Keychain). | Theo repo gốc |
