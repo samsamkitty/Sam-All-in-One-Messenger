@@ -205,7 +205,7 @@ export class ChatMedia {
                   mk("+","Phóng to",()=>{zoom=Math.min(4,Math.round((zoom+0.25)*100)/100);apply();}),
                   mk("↻","Xoay 90°",()=>{turn+=90;apply();}),
                   sep,
-                  mk("✕ Đóng","Đóng (Esc)",()=>this.viewer.close(),"close"),
+                  mk("Đóng","Đóng (Esc)",()=>this.viewer.close(),"close"),
                 );
                 frame.onclick=e=>{if(e.target===frame)this.viewer.close();};
                 display.ondblclick=e=>{e.stopPropagation();zoom=zoom>1?1:2;apply();};

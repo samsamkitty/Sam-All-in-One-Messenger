@@ -74,11 +74,6 @@ function getBrandLogoSVG(platform: string): string {
         <defs><linearGradient id="msgr" x1="8" y1="42" x2="40" y2="6" gradientUnits="userSpaceOnUse"><stop stop-color="#0099FF"/><stop offset=".6" stop-color="#A033FF"/><stop offset="1" stop-color="#FF5280"/></linearGradient></defs>
         <path d="M24 10C16.1 10 10 15.7 10 23.3C10 27.4 11.7 30.9 14.5 33.3V38L19.1 35.5C20.6 35.9 22.3 36.2 24 36.2C31.9 36.2 38 30.5 38 22.9C38 15.7 31.9 10 24 10ZM25.5 27.4L21.9 23.6L15 27.4L22.6 19.3L26.2 23.1L33 19.3L25.5 27.4Z" fill="white"/>
       </svg>`;
-    case "viber":
-      return `<svg width="24" height="24" viewBox="0 0 48 48" fill="none">
-        <rect width="48" height="48" rx="12" fill="#7360F2"/>
-        <path d="M24 10C15.5 10 10 14.8 10 22.2C10 26.6 12.1 30.2 15.6 32.3V38L20.9 34.7C21.9 34.9 22.9 35 24 35C32.5 35 38 30.2 38 22.8C38 15.4 32.5 10 24 10ZM29.8 28.1C29.3 29.1 27.8 29.9 26.9 30C26.1 30.1 25.1 30.1 22.3 28.7C18.7 26.9 16.6 23.2 16.4 22.9C16.2 22.6 15.1 20.9 15.1 19.2C15.1 17.5 16 16.7 16.3 16.3C16.6 16 17 15.9 17.3 15.9H18.1C18.4 15.9 18.7 16 18.9 16.7C19.2 17.4 19.9 19.1 20 19.3C20.1 19.5 20.1 19.8 19.9 20.1L19.3 20.8C19.1 21.1 18.9 21.4 19.2 21.9C19.5 22.4 20.4 23.9 21.8 25.1C23.5 26.6 24.9 27 25.4 27.3C25.9 27.5 26.2 27.4 26.5 27.1L27.8 25.5C28.1 25.1 28.5 25.2 28.9 25.3L31.4 26.5C31.8 26.7 32.1 26.8 32.2 27C32.3 27.3 30.3 27.1 29.8 28.1Z" fill="white"/>
-      </svg>`;
     case "signal":
       return `<svg width="24" height="24" viewBox="0 0 48 48" fill="none">
         <rect width="48" height="48" rx="12" fill="#3A76F0"/>
@@ -376,13 +371,14 @@ function renderSamTools() {
       }
     };
     const isFav = favTools.includes(tool.id);
+    const starSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="${isFav ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.8-4.3 4.2 1 5.8L12 16.9 6.8 19.6l1-5.8-4.3-4.2 5.9-.8L12 3.5Z"/></svg>`;
     card.innerHTML = `
       <div>
         <div class="st-card-top">
           <span class="st-card-cat">${escapeText(tool.cat)}</span>
-          <button class="st-fav-btn ${isFav ? "active" : ""}" title="Ghim công cụ yêu thích">${isFav ? "★" : "☆"}</button>
+          <button type="button" class="st-fav-btn ${isFav ? "active" : ""}" title="Ghim công cụ yêu thích" aria-label="Ghim công cụ yêu thích">${starSvg}</button>
         </div>
-        <h3 style="margin-top:8px;">${escapeText(tool.title)}</h3>
+        <h3>${escapeText(tool.title)}</h3>
         <p>${escapeText(tool.desc)}</p>
       </div>
     `;
@@ -494,18 +490,19 @@ function renderNotes() {
   for (const note of filtered) {
     const card = document.createElement("div");
     card.className = `note-card ${note.pinned ? "pinned" : ""}`;
-    card.style.setProperty("--h", String((Number(note.id) * 137.508 + 200) % 360));
+    const pinSvg = note.pinned
+      ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6ZM12 15v6"/></svg>`
+      : "";
     card.innerHTML = `
-      <img src="/hello-kitty.svg" alt="" />
       <div class="note-top">
-        <span>${note.pinned ? "📌 " : ""}${escapeText(note.source)}</span>
-        <span>${escapeText(note.created_at.slice(0,16))}</span>
+        <span class="note-source-label">${pinSvg}${escapeText(note.source)}</span>
+        <time>${escapeText(note.created_at.slice(0, 16))}</time>
       </div>
       <div class="note-body"></div>
       <div class="note-actions">
-        <button data-act="copy">Sao chép</button>
-        <button data-act="pin">${note.pinned ? "Bỏ ghim" : "Ghim"}</button>
-        <button data-act="del">Xóa</button>
+        <button type="button" data-act="copy">Sao chép</button>
+        <button type="button" data-act="pin">${note.pinned ? "Bỏ ghim" : "Ghim"}</button>
+        <button type="button" data-act="del">Xóa</button>
       </div>
     `;
     card.querySelector(".note-body")!.textContent = note.content;
@@ -513,7 +510,7 @@ function renderNotes() {
     card.querySelector('[data-act="copy"]')!.addEventListener("click", async (e) => {
       await navigator.clipboard.writeText(note.content);
       const btn = e.target as HTMLButtonElement;
-      btn.textContent = "Đã chép!";
+      btn.textContent = "Đã chép";
       setTimeout(() => (btn.textContent = "Sao chép"), 1000);
     });
     card.querySelector('[data-act="pin"]')!.addEventListener("click", async () => {
@@ -659,8 +656,12 @@ function confirmRemoval(acc: Account) {
     };
     dialog.onclose = () => {
       const current = accounts.find(a => a.id === activeId);
-      if (!toolMode && current && !nativePlatforms.has(current.platform))
-        void invoke("set_modal_open", {open:false}).catch(reportError);
+      if (!toolMode && current && !nativePlatforms.has(current.platform) && current.url !== "native://signal") {
+        transitions = transitions.then(async () => {
+          if (!toolMode && current.id === activeId && !dialog.open)
+            await invoke("set_modal_open", {open:false});
+        }).catch(reportError);
+      }
     };
     submit.onclick = async () => {
       submit.disabled = true;

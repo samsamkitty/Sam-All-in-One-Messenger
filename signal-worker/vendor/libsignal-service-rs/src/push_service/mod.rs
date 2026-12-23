@@ -75,6 +75,7 @@ pub struct PushService {
     cfg: ServiceConfiguration,
     credentials: Option<HttpAuth>,
     client: reqwest::Client,
+    upload_client: reqwest::Client,
     user_agent: String,
 }
 
@@ -92,19 +93,22 @@ impl PushService {
                 rustls::crypto::aws_lc_rs::default_provider().install_default();
         }
 
-        let client = reqwest::ClientBuilder::new()
+        let build_client = |seconds| reqwest::ClientBuilder::new()
             .tls_certs_only(cfg.certificate_authorities.iter().map(|ca| {
                 reqwest::Certificate::from_pem(ca.as_bytes()).unwrap()
             }))
             .connect_timeout(Duration::from_secs(10))
-            // Not a total timeout: attachments take as long as they take to transfer.
-            .read_timeout(Duration::from_secs(65))
+            .read_timeout(Duration::from_secs(seconds))
             .user_agent(user_agent.as_ref())
             .http1_only()
             .build()
             .unwrap();
 
+        // The read timer also runs while the request body is still being sent.
+        let client = build_client(65);
+        let upload_client = build_client(240);
         Self {
+            upload_client,
             servers: env,
             cfg,
             credentials: credentials.and_then(|c| c.authorization()),
@@ -182,6 +186,7 @@ impl PushService {
             cfg: self.cfg.clone(),
             credentials: None,
             client: self.client.clone(),
+            upload_client: self.upload_client.clone(),
             user_agent: self.user_agent.clone(),
         };
         let (ws, task) = SignalWebSocket::new(

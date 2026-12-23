@@ -103,9 +103,9 @@ export class QQMailView {
           const body = document.createElement("div");
           heading.textContent = message.subject || title.textContent;
           metadata.textContent = senderLine(message) || sender.textContent;
-          body.textContent = message.body || "Thư này không có nội dung văn bản.";
+          body.textContent = message.body || "Thư này không có nội dung văn bản";
           article.replaceChildren(heading, metadata, body);
-          if (message.truncated) article.append("Nội dung vượt quá giới hạn hiển thị.");
+          if (message.truncated) article.append("Nội dung vượt quá giới hạn hiển thị");
           if (message.attachments?.length) {
             const files = document.createElement("p");
             files.textContent = `Tệp đính kèm · ${message.attachments.map(file => file.filename).join(", ")}`;
@@ -119,7 +119,7 @@ export class QQMailView {
       }
       next = page.page.next_before_uid ?? 0;
       more.hidden = !next;
-      if (!rows.childElementCount) article.textContent = "Không có thư phù hợp.";
+      if (!rows.childElementCount) article.textContent = "Không có thư phù hợp";
     };
 
     const reload = async () => {

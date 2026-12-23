@@ -7,17 +7,14 @@
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <div class="ambient-glow glow-1"></div>
-    <div class="ambient-glow glow-2"></div>
-
     <div id="app">
       <!-- Cột 1: Thanh điều hướng bên trái -->
       <aside class="rail glass-surface">
         <div id="account-list" class="rail-list"></div>
         <div class="rail-bottom">
-          <button id="btn-add-account" class="rail-btn text-btn" title="Thêm ứng dụng hoặc tài khoản mới" aria-label="Thêm tài khoản"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
-          <button id="btn-open-tools" class="rail-btn text-btn tool-trigger" title="Mở bộ công cụ Sam-Tool" aria-label="Sam-Tool"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></button>
-          <button id="btn-toggle-note" class="rail-btn" aria-pressed="false" aria-label="Ghi chú nhanh" title="Bật/tắt Ghi chú nhanh"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a1 1 0 0 1 1 1v11l-6 6H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM14 21v-6h6M8 8h8M8 12h5"/></svg></button>
+          <button id="btn-add-account" class="rail-btn" title="Thêm ứng dụng hoặc tài khoản mới" aria-label="Thêm tài khoản"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button id="btn-open-tools" class="rail-btn tool-trigger" title="Mở bộ công cụ Sam-Tool" aria-label="Sam-Tool"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
+          <button id="btn-toggle-note" class="rail-btn" aria-pressed="false" aria-label="Ghi chú nhanh" title="Bật/tắt Ghi chú nhanh"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v10.5L15 21H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5Z"/><path d="M14.5 21v-5.5H20M8 8.5h8M8 12.5h5"/></svg></button>
         </div>
       </aside>
 
@@ -36,23 +33,19 @@
       <main id="center-stage" class="viewport-placeholder">
         <span id="placeholder-text">Chọn ứng dụng bên trái để bắt đầu</span>
 
-        
         <!-- Trang Sam-Tool tích hợp sẵn -->
         <section id="sam-tool-view" class="sam-tool hidden">
           <header class="st-topbar">
             <div class="st-brand">
-              <div class="st-logo">ST</div>
-              <div>
-                <h1>Sam-Tool</h1>
-                <p>Bộ công cụ đa năng • Ảnh và tài liệu được xử lý trên máy</p>
-              </div>
+              <h1>Sam-Tool</h1>
+              <p>111 công cụ xử lý trực tiếp trên máy</p>
             </div>
             <div class="st-controls">
               <div class="st-search-wrap">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.8-3.8"/>
                 </svg>
-                <input spellcheck="false" id="st-search" type="text" placeholder="Tìm công cụ (ví dụ: JSON, QR, đọc số, nén ảnh, mật khẩu...)" />
+                <input spellcheck="false" id="st-search" type="text" placeholder="Tìm công cụ (JSON, QR, nén ảnh, mật khẩu)" />
               </div>
               <button id="st-toggle-inbox" class="st-chip-btn" title="Thu gọn hoặc mở rộng cột Hộp thư chung">Hiện hộp thư</button>
             </div>
@@ -68,7 +61,7 @@
                 <h2 id="st-ws-title">Tên công cụ</h2>
                 <p id="st-ws-desc">Mô tả công cụ</p>
               </div>
-              <button id="st-ws-close" class="st-close-btn">← Quay lại danh sách</button>
+              <button id="st-ws-close" class="st-close-btn">Quay lại danh sách</button>
             </div>
             <div id="st-ws-body" class="st-ws-body"></div>
           </div>
@@ -87,13 +80,12 @@
           <span class="sub-tag" id="note-count">0</span>
         </div>
         <div class="note-composer">
-          <textarea spellcheck="false" id="note-input" rows="3" placeholder="Dán (Cmd+V) tin nhắn hoặc nội dung cần lưu..."></textarea>
+          <textarea spellcheck="false" id="note-input" rows="3" placeholder="Dán hoặc nhập nội dung cần lưu"></textarea>
           <div class="composer-actions">
             <select id="note-source">
               <option value="Zalo">Zalo</option>
               <option value="Telegram">Telegram</option>
               <option value="WhatsApp">WhatsApp</option>
-              <option value="Viber">Viber</option>
               <option value="Signal">Signal</option>
               <option value="QQMail">QQMail</option>
               <option value="Google Drive">Google Drive</option>
@@ -106,15 +98,15 @@
             <button id="btn-save-note">Lưu ghi chú</button>
           </div>
         </div>
-        <input spellcheck="false" id="note-search" class="note-search" type="text" placeholder="Tìm nhanh trong ghi chú..." />
+        <input spellcheck="false" id="note-search" class="note-search" type="text" placeholder="Tìm trong ghi chú" />
         <div id="note-list" class="note-list"></div>
       </aside>
     </div>
 
-    <!-- Hộp thoại thêm tài khoản / ứng dụng -->
+    <!-- Hộp thoại gỡ / thêm tài khoản -->
     <dialog id="remove-modal" class="modal glass-surface" aria-labelledby="remove-title">
       <h3 id="remove-title"></h3>
-      <p>Chỉ gỡ profile khỏi Sam-AIO. Tài khoản trên dịch vụ và dữ liệu đã lưu trên máy vẫn được giữ.</p>
+      <p>Gỡ profile này khỏi Sam-AIO và xóa dữ liệu phiên cục bộ tương ứng. Tài khoản gốc trên dịch vụ không bị ảnh hưởng.</p>
       <p role="alert"></p>
       <div class="modal-actions">
         <button class="btn-ghost" autofocus>Hủy</button>
@@ -125,14 +117,13 @@
     <dialog id="add-modal" class="modal glass-surface">
       <form method="dialog" id="add-form">
         <h3>Thêm ứng dụng / tài khoản</h3>
-        <label>Nền tảng</label>
+        <label for="new-platform">Nền tảng</label>
         <select id="new-platform">
           <optgroup label="Nhắn tin & Thư điện tử">
             <option value="zalo">Zalo</option>
             <option value="telegram">Telegram</option>
             <option value="whatsapp">WhatsApp</option>
             <option value="messenger">FB Messenger</option>
-            
             <option value="signal">Signal (Native)</option>
             <option value="qqmail_cli">QQ Mail</option>
           </optgroup>
@@ -143,11 +134,11 @@
             <option value="gdrive">Google Drive</option>
           </optgroup>
         </select>
-        <label>Tên gợi nhớ (ví dụ: Zalo Công việc, Gemini Pro)</label>
-        <input spellcheck="false" id="new-name" type="text" required placeholder="Nhập tên hiển thị..." />
+        <label for="new-name">Tên hiển thị</label>
+        <input spellcheck="false" id="new-name" type="text" required placeholder="Ví dụ: Zalo Công việc" />
         <div class="modal-actions">
-          <button type="button" id="btn-cancel-modal" class="btn-ghost">Hủy bỏ</button>
-          <button type="submit" class="btn-primary">Tạo phiên riêng</button>
+          <button type="button" id="btn-cancel-modal" class="btn-ghost">Hủy</button>
+          <button type="submit" class="btn-primary">Tạo phiên</button>
         </div>
       </form>
     </dialog>

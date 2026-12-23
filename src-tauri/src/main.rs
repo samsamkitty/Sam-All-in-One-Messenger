@@ -116,6 +116,10 @@ fn delete_account(webview: Webview, app: AppHandle, db: State<DbState>, account_
     if let Some(wv) = app.get_webview(&label) {
         let _ = wv.close();
     }
+    if sam_chat::valid_profile(&account_id) {
+        let _ = fs::remove_dir_all(state.data_dir.join("sam-chat").join(&account_id));
+        let _ = fs::remove_dir_all(state.data_dir.join("profiles").join(&account_id));
+    }
     relayout_webviews(&app);
     Ok(())
 }
@@ -263,7 +267,7 @@ fn prepare_account(app:AppHandle,db:State<DbState>,account_id:String,warm:bool)-
 
     let state = app.state::<AppState>();
     if warm && (!matches!(acc.platform.as_str(),"messenger"|"gdrive"|"gemini"|"deepseek"|"chatgpt") || !acc.url.starts_with("https://")) {return Err("Không hỗ trợ tải trước".into())}
-    if matches!(acc.platform.as_str(),"telegram"|"zalo"|"whatsapp"|"qqmail_cli"|"viber"){return Err("Không hỗ trợ WebView".into())}
+    if matches!(acc.platform.as_str(),"telegram"|"zalo"|"whatsapp"|"qqmail_cli"){return Err("Không hỗ trợ WebView".into())}
     if acc.url == "native://signal" {
         if acc.platform != "signal" {
             return Err("Đường dẫn Signal không hợp lệ cho tài khoản này".into());
@@ -310,15 +314,16 @@ fn prepare_account(app:AppHandle,db:State<DbState>,account_id:String,warm:bool)-
 #[tauri::command]
 fn reorder_accounts(webview: Webview, db: State<DbState>, ordered_ids: Vec<String>) -> Result<(), String> {
     shell(&webview)?;
-    let conn = db.0.lock().unwrap();
+    let mut conn = db.0.lock().unwrap();
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
     for (idx, id) in ordered_ids.iter().take(500).enumerate() {
-        conn.execute(
+        tx.execute(
             "UPDATE accounts SET sort_order = ?1 WHERE id = ?2",
             params![idx as i64, id],
         )
         .map_err(|e| e.to_string())?;
     }
-    Ok(())
+    tx.commit().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -455,13 +460,40 @@ fn harden_tree(dir: &std::path::Path, depth: u8) {
     }
 }
 
+/// Exit sub-workers cleanly if Sam-AIO dies unexpectedly so SQLite locks never stay orphaned.
+#[cfg(unix)]
+fn watch_parent() {
+    let parent = std::os::unix::process::parent_id();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        if std::os::unix::process::parent_id() != parent {
+            std::process::exit(0);
+        }
+    });
+}
+
 fn main() {
     #[cfg(unix)]
     private_umask();
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--telegram-worker")) { return telegram::run(); }
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--whatsapp-worker")) { return whatsapp::run(); }
-    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--zalo-worker")) {
-        return zalo::run();
+    if let Some(flag) = std::env::args_os().nth(1) {
+        match flag.to_str() {
+            Some("--telegram-worker") => {
+                #[cfg(unix)]
+                watch_parent();
+                return telegram::run();
+            }
+            Some("--whatsapp-worker") => {
+                #[cfg(unix)]
+                watch_parent();
+                return whatsapp::run();
+            }
+            Some("--zalo-worker") => {
+                #[cfg(unix)]
+                watch_parent();
+                return zalo::run();
+            }
+            _ => {}
+        }
     }
     tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("tgplay", sam_chat::telegram_playback)
@@ -527,6 +559,11 @@ fn main() {
             toggle_pin_note,
             delete_note,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                app.state::<std::sync::Arc<sam_chat::Chats>>().clear();
+            }
+        });
 }

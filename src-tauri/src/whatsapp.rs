@@ -20,9 +20,7 @@ use whatsapp_rust_sqlite_storage::{SqliteDatabase, SqliteDatabaseConfig};
 mod attachments;
 #[path = "whatsapp_ext.rs"]
 mod ext;
-fn emit(event: &str, data: Value) {
-    println!("SAM8:{}", json!({"event":event,"data":data}));
-}
+use crate::sam_chat::emit;
 fn archive(path: &Path, key: &str) -> Result<Connection> {
     let db = Connection::open(path)?;
     db.pragma_update(None, "key", key)?;
@@ -832,13 +830,15 @@ async fn request(db: &Archive, client: &Arc<Client>, q: &Value) -> Result<Value>
                     let mut ids = std::collections::HashMap::<String, Vec<&str>>::new();
                     for row in recent
                         .as_array()
-                        .unwrap()
-                        .iter()
+                        .into_iter()
+                        .flatten()
                         .filter(|r| r["from"] == "peer")
                     {
-                        ids.entry(row["author"].as_str().unwrap_or("").into())
-                            .or_default()
-                            .push(row["mid"].as_str().unwrap());
+                        if let Some(mid) = row["mid"].as_str() {
+                            ids.entry(row["author"].as_str().unwrap_or("").into())
+                                .or_default()
+                                .push(mid);
+                        }
                     }
                     for (author, mids) in ids {
                         let sender = if jid.to_string().ends_with("@g.us") {
@@ -916,7 +916,12 @@ async fn worker(base: &Path) -> Result<()> {
         c.batch_execute(&pragma)?;
         Ok(())
     });
-    let storage = SqliteDatabase::open(base.join("session.db").to_str().unwrap(), cfg).await?;
+    let session_path = base.join("session.db");
+    let storage = SqliteDatabase::open(
+        session_path.to_str().context("Đường dẫn WhatsApp không hợp lệ")?,
+        cfg,
+    )
+    .await?;
     let db: Archive = Arc::new(Mutex::new(None));
     let shared = db.clone();
     let base = base.to_owned();

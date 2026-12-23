@@ -28,7 +28,7 @@ function renderChatIcons(root: HTMLElement) {
     if (!button.hasAttribute("aria-label")) button.setAttribute("aria-label", button.title);
     if (name !== "z-send" && !button.closest(".z-shortcuts")) button.classList.add("z-icon");
     const label = button.closest(".z-shortcuts") ? button.textContent : "";
-    button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+    button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
     if (label) button.append(label);
   }
@@ -95,7 +95,8 @@ export type Message = {
   poll?: { question: string; allowMultiple: boolean; closed: boolean; totalVotes: number; options: { index: number; text: string; votes: number; mine: boolean }[] };
 };
 type Packet = { event: string; data: any };
-type Request = { parts?: BlobPart[]; progress?: (percent:number)=>void; resolve: (v: any) => void; reject: (e: Error) => void };
+type SignalUpload = { name?: string; index?: number; total?: number; attempt?: number; bytes?: number; size?: number; uploaded?: boolean };
+type Request = { upload?: (data: SignalUpload) => void; parts?: BlobPart[]; progress?: (percent:number)=>void; resolve: (v: any) => void; reject: (e: Error) => void };
 const labels: Record<string, string> = {
   waiting: "Mở Zalo trên điện thoại và quét mã QR",
   scanned: "Xác nhận đăng nhập trên điện thoại",
@@ -289,7 +290,7 @@ export class NativeChatView {
             </div>
           </header>
           <label class="z-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" placeholder="Tìm kiếm cuộc trò chuyện" aria-label="Tìm cuộc trò chuyện">
+            <input type="search" placeholder="Tìm hội thoại" aria-label="Tìm cuộc trò chuyện">
           </label>
           <nav class="z-shortcuts" aria-label="Liên hệ và nhóm">
             <button class="z-new" title="Nhắn tin mới">Tin mới</button>
@@ -313,7 +314,7 @@ export class NativeChatView {
             <button type="button">Lấy tin cũ từ điện thoại</button>
           </div>
           <div class="z-log"></div>
-          <div class="z-dropzone" hidden>Thả tệp vào đây để gửi…</div>
+          <div class="z-dropzone" hidden>Thả tệp để gửi</div>
           <dialog class="z-logout modal glass-surface">
             <form method="dialog">
               <p>Đăng xuất khỏi ${brand} trên máy này?</p>
@@ -334,18 +335,18 @@ export class NativeChatView {
                 <button type="button" class="zt-button" aria-label="Hủy trả lời" title="Hủy trả lời">×</button>
               </div>` : ""}
               <div class="z-tools">
-                <button class="z-menu" hidden>☰ Menu</button>
-                <button class="z-keyboard" hidden>⌨ Bàn phím</button>
+                <button class="z-menu" hidden>Menu</button>
+                <button class="z-keyboard" hidden>Bàn phím</button>
                 <button class="tg-choose" hidden>Sticker</button>
                 <button class="z-file" title="${platform === "telegram" ? "Gửi nhiều tệp (tối đa 2 GB/tệp)" : platform === "signal" ? "Gửi nhiều tệp (tối đa 100 MiB/tệp)" : platform === "zalo" ? "Gửi ảnh hoặc tệp" : "Gửi ảnh hoặc tệp (tối đa 25 MB)"}" aria-label="Gửi tệp">＋</button>
                 ${platform === "telegram" ? '<button class="tg-search" type="button">Tìm tin</button><button class="tg-global-search" type="button">Tìm toàn cục</button><button class="tg-saved" type="button">Đã lưu</button><button class="tg-record" type="button">Ghi âm/video</button><button class="tg-poll" type="button">Bình chọn</button><button class="tg-gif" type="button">GIF</button><button class="tg-scheduled" type="button">Hẹn giờ</button><button class="tg-stories" type="button">Stories</button><button class="tg-inline" type="button">Inline bot</button><button class="tg-send-album" type="button">Gửi album</button><button class="tg-send-options" type="button">Tùy chọn gửi</button><button class="tg-sessions" type="button">Phiên & TTL</button><button class="tg-transfer-selection" type="button" hidden>Chuyển tiếp đã chọn</button><button class="tg-delete-selection" type="button" hidden>Xóa đã chọn</button><button class="tg-cancel-selection" type="button" hidden>Bỏ chọn</button><button class="tg-info" type="button">Thông tin</button><button class="tg-cancel" type="button" hidden>Hủy gửi</button><span class="tg-progress" role="status"></span>' : platform === "signal" ? '<button class="sig-sticker" type="button">Sticker</button><button class="sig-record" type="button">Ghi âm</button><button class="sig-poll" type="button">Bình chọn</button><button class="sig-options" type="button">Tùy chọn</button><button class="sig-stories" type="button">Stories</button><button class="tg-search" type="button">Tìm tin</button><button class="tg-transfer-selection" type="button" hidden>Chuyển tiếp đã chọn</button><button class="tg-delete-selection" type="button" hidden>Xóa đã chọn</button><button class="tg-cancel-selection" type="button" hidden>Bỏ chọn</button><button class="tg-info" type="button">Thông tin</button>' : wa ? '<button class="wa-record" type="button">Ghi âm</button><button class="wa-poll" type="button">Bình chọn</button><button class="wa-search" type="button">Tìm tin</button><button class="wa-options" type="button">Tùy chọn</button><button class="tg-info" type="button">Thông tin</button>' : ''}
               </div>
               <div class="z-row">
-                <textarea rows="1" placeholder="Nhập tin nhắn…" aria-label="Nội dung tin nhắn"></textarea>
-                <button class="z-send" title="Gửi" aria-label="Gửi">➤</button>
+                <textarea rows="1" placeholder="Nhập tin nhắn" aria-label="Nội dung tin nhắn"></textarea>
+                <button class="z-send" title="Gửi" aria-label="Gửi">Gửi</button>
               </div>
             </div>
-            <div class="z-hint">Enter gửi · Shift+Enter xuống dòng</div>
+            <div class="z-hint"><kbd>Enter</kbd> gửi · <kbd>⇧</kbd><kbd>Enter</kbd> xuống dòng</div>
           </footer>
         </article>
       </div>
@@ -418,7 +419,8 @@ export class NativeChatView {
       actions.append(join, create, folders, notifications);
       const sidebar = this.get("aside");
       const menu = node("details", "tg-sidebar-menu", "");
-      const toggle = node("summary", "", "☰");
+      const toggle = node("summary", "", "");
+      toggle.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`;
       toggle.title = "Menu Telegram";
       toggle.setAttribute("aria-label", toggle.title);
       actions.prepend(this.get(".z-groups"));
@@ -587,10 +589,12 @@ export class NativeChatView {
     const setupNativeDrop = async () => {
       const listen = (window as any).__TAURI__?.event?.listen;
       if (!listen) return;
-      this.unlistenWake = await listen("sam-chat-wake", (e: { payload: string }) => {
+      const unWake = await listen("sam-chat-wake", (e: { payload: string }) => {
         if (this.alive && e.payload === this.profile) this.wakePoll?.();
       });
-      this.unlistenDrop = await listen("sam-drag-drop", (e: { payload: { kind: string; paths?: string[] } }) => {
+      if (!this.alive) { unWake(); return; }
+      this.unlistenWake = unWake;
+      const unDrop = await listen("sam-drag-drop", (e: { payload: { kind: string; paths?: string[] } }) => {
         if (!this.alive || this.root.hidden || !this.current || !this.ready) {
           dropzone.hidden = true;
           return;
@@ -603,6 +607,8 @@ export class NativeChatView {
           void this.sendPaths(paths || []);
         }
       });
+      if (!this.alive) { unDrop(); return; }
+      this.unlistenDrop = unDrop;
     };
     void setupNativeDrop();
     if (platform === "telegram" || platform === "signal") {
@@ -699,10 +705,10 @@ export class NativeChatView {
       data,
     });
   }
-  private call<T = unknown>(op: string, data: object = {}, progress?: (percent:number)=>void) {
+  private call<T = unknown>(op: string, data: object = {}, progress?: (percent:number)=>void, upload?: Request["upload"]) {
     const seq = ++this.seq;
     return new Promise<T>((resolve, reject) => {
-      this.pending.set(seq, { resolve, reject, progress });
+      this.pending.set(seq, { resolve, reject, progress, upload });
       this.wakePoll?.();
       this.bridge<boolean>(op, { ...data, seq })
         .then((sent) => {
@@ -744,7 +750,9 @@ export class NativeChatView {
             const percent = Math.floor(100 * data.bytes / data.size);
             this.get(".tg-progress").textContent = "Tệp " + data.index + "/" + data.total + " · " + percent + "%";
           } else if (event === "signalUpload" && this.pending.has(data.seq)) {
-            this.syncInfo("Đang gửi " + data.name + (data.total > 1 ? " (" + data.index + "/" + data.total + ")" : "") + "…");
+            const upload = this.pending.get(data.seq)?.upload;
+            if (upload) upload(data);
+            else if (data.name) this.syncInfo("Đang gửi " + data.name + (data.total > 1 ? " (" + data.index + "/" + data.total + ")" : "") + "…");
           } else if (event === "reply") {
             const req = this.pending.get(data.seq);
             this.pending.delete(data.seq);
@@ -896,6 +904,7 @@ export class NativeChatView {
     this.get(".z-login img").removeAttribute("src");
     this.current = "";
     this.messages = [];
+    this.sending.clear();
     this.bubbleCache.clear();
     this.threads = [];
     this.pictureObserver.disconnect();
@@ -2099,7 +2108,7 @@ export class NativeChatView {
             : void this.jumpQuote(quotedId);
           bubble.append(quote);
         }
-        if (m.pinned) bubble.append(node("small","tg-pinned-badge","📌 Đã ghim"));
+        if (m.pinned) bubble.append(node("small","tg-pinned-badge","Đã ghim"));
         const actions = node("button","tg-message-actions","⋯");
         actions.setAttribute("aria-label","Thao tác tin nhắn");
         actions.onpointerdown = e => e.stopPropagation();
@@ -2180,7 +2189,7 @@ export class NativeChatView {
       if (this.platform === "telegram" && m.tgPoll && m.mid) {
         const p = m.tgPoll;
         const card = node("div", "sig-poll-card", "");
-        card.append(node("strong", "", (p.quiz ? "🧠 Quiz: " : "📊 ") + p.question));
+        card.append(node("strong", "", (p.quiz ? "Đố vui · " : "Bình chọn · ") + p.question));
         const selected = new Set(p.options.filter(o => o.mine).map(o => o.option));
         for (const opt of p.options) {
           const btn = node("button", "sig-poll-opt" + (opt.mine ? " mine" : ""), "");
@@ -2188,7 +2197,7 @@ export class NativeChatView {
           btn.disabled = p.closed;
           const pct = p.totalVotes ? Math.round((opt.votes / p.totalVotes) * 100) : 0;
           btn.style.setProperty("--pct", pct + "%");
-          const mark = opt.correct ? "✅ " : opt.mine ? "✓ " : "";
+          const mark = opt.correct ? "✓ " : opt.mine ? "• " : "";
           btn.append(node("span", "", mark + opt.text), node("em", "", String(opt.votes)));
           btn.onclick = () => {
             const next = new Set(selected);
@@ -2209,7 +2218,7 @@ export class NativeChatView {
       }
       if (this.platform === "signal" && m.poll) {
         const card = node("div", "sig-poll-card", "");
-        card.append(node("strong", "", "📊 " + m.poll.question));
+        card.append(node("strong", "", "Bình chọn · " + m.poll.question));
         const selected = new Set(m.poll.options.filter(o => o.mine).map(o => o.index));
         for (const opt of m.poll.options) {
           const btn = node("button", "sig-poll-opt" + (opt.mine ? " mine" : ""), "");
@@ -3492,7 +3501,7 @@ export class NativeChatView {
       status.remove();
       const list = node("div", "tg-dialog-results", "");
       for (const g of gifs) {
-        const btn = node("button", "", "🎞 " + g.name + " (" + Math.max(1, Math.round(g.size / 1024)) + " KB)");
+        const btn = node("button", "", "GIF · " + g.name + " (" + Math.max(1, Math.round(g.size / 1024)) + " KB)");
         btn.onclick = async () => {
           btn.disabled = true;
           try {
@@ -3569,7 +3578,7 @@ export class NativeChatView {
       if (!dialog.open) return;
       status.textContent = "";
       if (meta) {
-        const badges = [meta.verified ? "✓ Đã xác minh" : "", meta.bot ? "🤖 Bot" : "", meta.scam ? "⚠ Scam" : "", meta.fake ? "⚠ Fake" : ""].filter(Boolean).join(" · ");
+        const badges = [meta.verified ? "Đã xác minh" : "", meta.bot ? "Bot" : "", meta.scam ? "Cảnh báo lừa đảo" : "", meta.fake ? "Giả mạo" : ""].filter(Boolean).join(" · ");
         const metaCard = node("div", "sig-story viewed", "");
         metaCard.append(
           node("strong", "", meta.name + (badges ? " · " + badges : "")),
@@ -4679,7 +4688,7 @@ export class NativeChatView {
           throw e;
         }
         el.classList.replace("z-sending", "z-unconfirmed");
-        const retry = node("button", "z-retry", "⚠ Chưa xác nhận · Gửi lại");
+        const retry = node("button", "z-retry", "Chưa xác nhận · Gửi lại");
         retry.type = "button";
         retry.onclick = () => void deliver().catch(this.error);
         el.append(retry);
@@ -4687,12 +4696,64 @@ export class NativeChatView {
     };
     await deliver();
   }
+  private async signalFile(id: string, detail: object, text = "", filename?: string) {
+    const bubble = node("div", "z-bubble mine sig-upload", "");
+    const title = node("div", "sig-upload-name", filename || "Tệp đính kèm");
+    const bar = node("progress", "", "");
+    bar.max = 100;
+    bar.value = 0;
+    bar.setAttribute("aria-label", "Tiến độ tải lên Signal");
+    const status = node("div", "sig-upload-status", "Đang chờ tải lên");
+    bubble.append(title, bar, status);
+    const show = () => {
+      if (this.sending.has(bubble)) return;
+      this.sending.set(bubble, {chat:id});
+      if (this.current === id) {
+        const log = this.get(".z-log");
+        log.append(bubble);
+        log.scrollTop = log.scrollHeight;
+      }
+    };
+    if (filename) show();
+    try {
+      await this.call("file", {id, detail, text}, undefined, data => {
+        if (data.name) {
+          title.textContent = (data.total && data.total > 1 ? data.index + "/" + data.total + " · " : "") + data.name;
+          status.textContent = "Đang chuẩn bị";
+          bar.value = 0;
+          show();
+          return;
+        }
+        if (data.uploaded) {
+          bar.value = 100;
+          status.textContent = "100% · Đang gửi tin";
+          return;
+        }
+        const ratio = data.size ? (data.bytes ?? 0) / data.size : 0;
+        bar.value = Math.min(99, Math.floor(100 * ratio));
+        const phase = ratio >= 1 ? "Chờ máy chủ xác nhận" : data.attempt && data.attempt > 1 ? "Thử lại " + data.attempt + "/3" : "Đang tải lên";
+        status.textContent = bar.value + "% · " + phase;
+      });
+    } finally {
+      this.sending.delete(bubble);
+      bubble.remove();
+    }
+  }
   /** Files dropped or pasted into the composer, routed per platform. */
   private async sendPaths(paths: string[]) {
     const id = this.current;
     if (!id || !paths.length || !this.ready || id.startsWith("export:")) return;
     if (this.platform === "telegram") return this.send(true, { paths });
     const name = paths[0].split("/").pop() || "tệp";
+    if (this.platform === "signal") {
+      try {
+        for (let i = 0; i < paths.length; i += 10) {
+          await this.signalFile(id, {paths: paths.slice(i, i + 10)}, "", paths[i].split("/").pop());
+        }
+        void this.refresh(false);
+      } catch (e) { this.error(e); }
+      return;
+    }
     const pending = node("div", "z-bubble mine z-sending", paths.length > 1 ? "Đang gửi " + paths.length + " tệp…" : "Đang gửi " + name + "…");
     const log = this.get(".z-log");
     this.sending.set(pending, {chat: id});
@@ -4700,10 +4761,7 @@ export class NativeChatView {
     log.scrollTop = log.scrollHeight;
     try {
       if (this.platform === "zalo") await this.call("zTools", { id, detail: { action: "files", paths } });
-      else if (this.platform === "signal") {
-        // Signal allows 10 attachments per message.
-        for (let i = 0; i < paths.length; i += 10) await this.call("file", { id, detail: { paths: paths.slice(i, i + 10) } });
-      } else {
+      else {
         // WhatsApp sends one file per message.
         for (const path of paths) await this.call("file", { id, detail: { paths: [path] } });
       }
@@ -4713,7 +4771,6 @@ export class NativeChatView {
     } finally {
       this.sending.delete(pending);
       pending.remove();
-      if (this.platform === "signal") this.syncInfo("");
     }
   }
   private async send(file: boolean, telegramOptions: object = {}) {
@@ -4756,6 +4813,7 @@ export class NativeChatView {
     }
     try {
       if(file&&this.extra)await this.call("zTools",{id,detail:{action:"files"}});
+      else if (file && this.platform === "signal") await this.signalFile(id, detail ?? {}, text);
       else await this.call(file ? "file" : "send", { id, text,detail });
       // Signal sends the composer text as the attachment caption.
       if (file && this.platform === "signal" && text.trim() && this.current === id && this.input.value === text) this.input.value = "";
@@ -4834,6 +4892,7 @@ export class NativeChatView {
   dispose() {
     this.closeDirectory?.();
     this.alive = false;
+    void this.bridge("stop").catch(() => {});
     this.unlistenDrop?.();
     this.unlistenDrop = undefined;
     this.unlistenWake?.();

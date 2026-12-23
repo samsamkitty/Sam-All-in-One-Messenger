@@ -3,7 +3,7 @@ mod media;
 mod transfer;
 use anyhow::{Context, Result, bail, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use futures::{StreamExt, channel::oneshot};
+use futures::{StreamExt, channel::oneshot, stream};
 use presage::proto::{
     BodyRange, EditMessage, TypingMessage, body_range,
     data_message::{
@@ -18,7 +18,6 @@ use presage::{
         configuration::SignalServers,
         content::{Content, ContentBody, DataMessage, GroupContextV2, Metadata},
         protocol::ServiceId,
-        push_service::ServiceError,
         sender::{AttachmentSpec, MessageSenderError},
     },
     manager::Registered,
@@ -29,6 +28,7 @@ use presage::{
 
 const MAX_UPLOAD: u64 = 100 * 1024 * 1024;
 const MAX_FILES: usize = 10;
+const UPLOAD_CONCURRENCY: usize = 2;
 /// Shown when a send may or may not have reached Signal. The UI keeps the
 /// bubble and retries with the same timestamp, which recipients deduplicate.
 const UNCONFIRMED: &str = "Chưa xác nhận đã gửi";
@@ -36,8 +36,20 @@ const UNCONFIRMED: &str = "Chưa xác nhận đã gửi";
 /// queue so the receive loop never waits on a slow socket and sessions are
 /// never ratcheted by two senders at once.
 const QUEUED: &[&str] = &[
-    "send", "file", "receipt", "typing", "react", "delete", "forward", "pin", "unpin", "edit",
-    "signalPollCreate", "signalPollVote", "signalPollEnd", "signalSendSticker",
+    "send",
+    "file",
+    "receipt",
+    "typing",
+    "react",
+    "delete",
+    "forward",
+    "pin",
+    "unpin",
+    "edit",
+    "signalPollCreate",
+    "signalPollVote",
+    "signalPollEnd",
+    "signalSendSticker",
 ];
 
 /// Client-chosen timestamp so every retry of one message carries the same id.
@@ -49,7 +61,10 @@ fn send_ts(detail: &Value, now: u64) -> u64 {
 }
 /// The UI sends `input: bool`; older builds put the flag in `detail`.
 fn typing_started(q: &Value) -> bool {
-    q["input"].as_bool().or_else(|| q["detail"].as_bool()).unwrap_or(true)
+    q["input"]
+        .as_bool()
+        .or_else(|| q["detail"].as_bool())
+        .unwrap_or(true)
 }
 /// macOS stops the monotonic clock during sleep, the wall clock keeps going.
 fn slept(wall: Duration, mono: Duration) -> bool {
@@ -73,9 +88,11 @@ macro_rules! diag {
         let _ = writeln!(std::io::stderr(), "[{}] {}", now() / 1000, format_args!($($arg)*));
     }};
 }
+mod upload;
 const FAILED: &str = "Không kết nối được Signal. Kiểm tra mạng và trạng thái thiết bị liên kết.";
 const DB_FAILED: &str = "Không mở được dữ liệu Signal trên máy. Bấm Kết nối lại để thử lại.";
-const SESSION_FAILED: &str = "Không đọc được phiên Signal đã lưu trên máy. Bấm Kết nối lại để thử lại.";
+const SESSION_FAILED: &str =
+    "Không đọc được phiên Signal đã lưu trên máy. Bấm Kết nối lại để thử lại.";
 /// Signal returns HTTP 401/403 on the WebSocket handshake or API when this
 /// linked device was removed on the primary phone.
 fn is_unlinked_error(debug: &str) -> bool {
@@ -124,13 +141,18 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
         return deliver_with_retry(m, t, d, ts).await;
     }
     let paths: Vec<PathBuf> = match q["paths"].as_array() {
-        Some(arr) => arr.iter().filter_map(Value::as_str).map(PathBuf::from).collect(),
+        Some(arr) => arr
+            .iter()
+            .filter_map(Value::as_str)
+            .map(PathBuf::from)
+            .collect(),
         None => q["path"].as_str().map(PathBuf::from).into_iter().collect(),
     };
     if paths.is_empty() || paths.len() > MAX_FILES {
         return Err(user(format!("Chọn từ 1 đến {MAX_FILES} tệp")));
     }
     let total = paths.len();
+    let mut prepared = Vec::with_capacity(total);
     for (i, path) in paths.iter().enumerate() {
         let name = path
             .file_name()
@@ -141,9 +163,14 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
             json!({"seq":q["seq"],"index":i+1,"total":total,"name":name}),
         );
         let unreadable = || user(format!("Không đọc được {name}"));
-        let len = tokio::fs::metadata(path).await.map_err(|_| unreadable())?.len();
+        let len = tokio::fs::metadata(path)
+            .await
+            .map_err(|_| unreadable())?
+            .len();
         if len == 0 || len > MAX_UPLOAD {
-            return Err(user(format!("{name}: Signal chỉ gửi tệp từ 1 byte đến 100 MiB")));
+            return Err(user(format!(
+                "{name}: Signal chỉ gửi tệp từ 1 byte đến 100 MiB"
+            )));
         }
         let bytes = tokio::fs::read(path).await.map_err(|_| unreadable())?;
         let mime = mime_guess::from_path(path)
@@ -151,31 +178,71 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
             .to_string();
         let voice = detail["voice"].as_bool().unwrap_or(false) && mime.starts_with("audio/");
         let file = if voice {
-            media::Prepared { bytes, mime, name: name.clone(), size: None }
+            media::Prepared {
+                bytes,
+                mime,
+                name: name.clone(),
+                size: None,
+            }
         } else {
             let original = name.clone();
             tokio::task::spawn_blocking(move || media::prepare(bytes, mime, original)).await?
         };
-        let spec = AttachmentSpec {
-            content_type: file.mime,
-            length: file.bytes.len(),
-            file_name: Some(file.name),
-            preview: None,
-            voice_note: voice.then_some(true),
-            borderless: None,
-            width: file.size.map(|s| s.0),
-            height: file.size.map(|s| s.1),
-            caption: None,
-            blur_hash: None,
-        };
-        let failed = || user(format!("Tải {name} lên Signal thất bại. Kiểm tra mạng rồi thử lại."));
-        let pointer = m
-            .upload_attachment(spec, file.bytes)
-            .await
-            .map_err(|_| failed())?
-            .map_err(|_| failed())?;
-        d.attachments.push(pointer);
+        prepared.push((i, file, voice));
     }
+
+    // Encrypt/upload at most two files concurrently. This removes the old
+    // per-file network idle time without creating a burst large enough to
+    // trigger Signal's CDN throttling. Results are restored to UI order.
+    let seq = q["seq"].clone();
+    let mut uploaded = stream::iter(prepared.into_iter().map(|(index, file, voice)| {
+        let client = m.clone();
+        let seq = seq.clone();
+        async move {
+            let mut attempt = 0;
+            let pointer = upload::retry(|| {
+                attempt += 1;
+                let n = attempt;
+                let seq = seq.clone();
+                let bytes = file.bytes.clone();
+                let client = client.clone();
+                let report = move |bytes: u64, size: u64| {
+                    emit(
+                        "signalUpload",
+                        json!({"seq":seq,"index":index+1,"attempt":n,"bytes":bytes,"size":size}),
+                    );
+                };
+                report(0, 0);
+                let spec = AttachmentSpec {
+                    content_type: file.mime.clone(),
+                    length: file.bytes.len(),
+                    file_name: Some(file.name.clone()),
+                    voice_note: voice.then_some(true),
+                    width: file.size.map(|s| s.0),
+                    height: file.size.map(|s| s.1),
+                    ..Default::default()
+                };
+                presage::libsignal_service::push_service::with_upload_progress(report, async move {
+                    let request = client.upload_attachment(spec, bytes);
+                    Ok(request.await??)
+                })
+            })
+            .await?;
+            emit(
+                "signalUpload",
+                json!({"seq":seq,"index":index+1,"uploaded":true}),
+            );
+            Ok::<_, anyhow::Error>((index, pointer))
+        }
+    }))
+    .buffer_unordered(UPLOAD_CONCURRENCY)
+    .collect::<Vec<_>>()
+    .await
+    .into_iter()
+    .collect::<Result<Vec<_>>>()?;
+    uploaded.sort_by_key(|(index, _)| *index);
+    d.attachments
+        .extend(uploaded.into_iter().map(|(_, pointer)| pointer));
     if let Some(c) = caption {
         d.body = Some(c.into());
     }
@@ -192,7 +259,9 @@ async fn deliver_with_retry(m: &mut Client, t: &Thread, d: DataMessage, ts: u64)
             diag!("deliver attempt 1 failed: {e:?}");
             // Never hammer Signal's 429 rate limit again 500ms later.
             if format!("{e:?}").contains("RateLimitExceeded") {
-                return Err(user("Signal đang giới hạn tốc độ gửi. Chờ vài phút rồi thử lại."));
+                return Err(user(
+                    "Signal đang giới hạn tốc độ gửi. Chờ vài phút rồi thử lại.",
+                ));
             }
         }
         Err(_) => diag!("deliver attempt 1 timed out"),
@@ -223,7 +292,6 @@ fn is_partial_group_member_error(err: &MessageSenderError) -> bool {
             | MessageSenderError::ProtocolError(_)
             | MessageSenderError::InvalidPrivateKey(_)
             | MessageSenderError::InvalidDeviceId(_)
-            | MessageSenderError::ServiceError(ServiceError::RateLimitExceeded { .. })
     )
 }
 
@@ -260,11 +328,15 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
                     action: Some(action as i32),
                     group_id: None,
                 };
-                m.send_message(*s, ContentBody::TypingMessage(tm), ts).await?;
+                m.send_message(*s, ContentBody::TypingMessage(tm), ts)
+                    .await?;
             }
         }
         "react" => {
-            let emoji = detail["emoji"].as_str().filter(|s| !s.is_empty()).context("Thiếu emoji")?;
+            let emoji = detail["emoji"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .context("Thiếu emoji")?;
             let d = DataMessage {
                 timestamp: Some(ts),
                 reaction: Some(Reaction {
@@ -281,7 +353,9 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
         "delete" => {
             let d = DataMessage {
                 timestamp: Some(ts),
-                delete: Some(Delete { target_sent_timestamp: Some(d_ts.context("Thiếu tin đích")?) }),
+                delete: Some(Delete {
+                    target_sent_timestamp: Some(d_ts.context("Thiếu tin đích")?),
+                }),
                 ..Default::default()
             };
             deliver(m, t, d, ts).await?;
@@ -299,7 +373,10 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
         }
         "pin" | "unpin" => {
             let target = d_ts.context("Thiếu tin đích")?;
-            let mut d = DataMessage { timestamp: Some(ts), ..Default::default() };
+            let mut d = DataMessage {
+                timestamp: Some(ts),
+                ..Default::default()
+            };
             if op == "pin" {
                 d.pin_message = Some(PinMessage {
                     target_sent_timestamp: Some(target),
@@ -319,7 +396,11 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
             let ts = ts.max(target.saturating_add(1));
             let body = q["text"].as_str().unwrap_or("");
             ensure!(!body.trim().is_empty(), "Nội dung trống");
-            let original = m.store().message(t, target).await?.context("Thiếu tin gốc")?;
+            let original = m
+                .store()
+                .message(t, target)
+                .await?
+                .context("Thiếu tin gốc")?;
             ensure!(original.metadata.sender == me, "Không phải tin của bạn");
             let source = data(&original).context("Tin không thể sửa")?;
             ensure!(
@@ -347,7 +428,9 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
                 data_message: Some(inner),
             });
             match t {
-                Thread::Contact(s) => { m.send_message(*s, edit, ts).await?; }
+                Thread::Contact(s) => {
+                    m.send_message(*s, edit, ts).await?;
+                }
                 Thread::Group(g) => send_group_body(m, g, edit, ts).await?,
             }
         }
@@ -363,7 +446,10 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
                         .collect()
                 })
                 .unwrap_or_default();
-            ensure!(!question.is_empty() && options.len() >= 2, "Cần câu hỏi và ít nhất 2 lựa chọn");
+            ensure!(
+                !question.is_empty() && options.len() >= 2,
+                "Cần câu hỏi và ít nhất 2 lựa chọn"
+            );
             let mut d = DataMessage {
                 timestamp: Some(ts),
                 poll_create: Some(PollCreate {
@@ -385,7 +471,11 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
                     target_sent_timestamp: Some(d_ts.context("Thiếu bình chọn")?),
                     option_indexes: detail["indexes"]
                         .as_array()
-                        .map(|a| a.iter().filter_map(|v| v.as_u64().map(|n| n as u32)).collect())
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|v| v.as_u64().map(|n| n as u32))
+                                .collect()
+                        })
                         .unwrap_or_default(),
                     vote_count: Some((ts / 1000) as u32),
                 }),
@@ -404,8 +494,10 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
             deliver_with_retry(m, t, d, ts).await?;
         }
         "signalSendSticker" => {
-            let pack_id = hex::decode(detail["packId"].as_str().unwrap_or("")).context("packId không hợp lệ")?;
-            let pack_key = hex::decode(detail["packKey"].as_str().unwrap_or("")).context("packKey không hợp lệ")?;
+            let pack_id = hex::decode(detail["packId"].as_str().unwrap_or(""))
+                .context("packId không hợp lệ")?;
+            let pack_key = hex::decode(detail["packKey"].as_str().unwrap_or(""))
+                .context("packKey không hợp lệ")?;
             let sticker_id = detail["stickerId"].as_u64().context("Thiếu stickerId")? as u32;
             let bytes = m.download_sticker(&pack_id, &pack_key, sticker_id).await?;
             let spec = AttachmentSpec {
@@ -495,7 +587,12 @@ fn apply_options(d: &mut DataMessage, detail: &Value) {
     }
 }
 
-async fn send_group_body(m: &mut Client, g: &[u8; 32], body: impl Into<ContentBody>, ts: u64) -> Result<()> {
+async fn send_group_body(
+    m: &mut Client,
+    g: &[u8; 32],
+    body: impl Into<ContentBody>,
+    ts: u64,
+) -> Result<()> {
     let body = body.into();
     match m.send_message_to_group(g, body.clone(), ts).await {
         Ok(_) => Ok(()),
@@ -568,7 +665,17 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 type Client = Manager<SqliteStore, Registered>;
 
 fn emit(event: &str, data: Value) {
-    println!("SAM8:{}", json!({"event":event,"data":data}));
+    use std::io::Write;
+    // ponytail: exit cleanly on EPIPE when parent drops stdout instead of println! panic
+    if writeln!(
+        std::io::stdout().lock(),
+        "SAM8:{}",
+        json!({"event":event,"data":data})
+    )
+    .is_err()
+    {
+        std::process::exit(0);
+    }
 }
 fn now() -> u64 {
     SystemTime::now()
@@ -626,7 +733,12 @@ fn mention_aci(r: &BodyRange) -> Option<String> {
 }
 
 /// Replace each mention placeholder with `@Name` (or `@Bạn` for me).
-fn resolve_mentions(body: &str, ranges: &[BodyRange], names: &HashMap<String, String>, me: &str) -> String {
+fn resolve_mentions(
+    body: &str,
+    ranges: &[BodyRange],
+    names: &HashMap<String, String>,
+    me: &str,
+) -> String {
     let mut spans: Vec<(usize, usize, String)> = ranges
         .iter()
         .filter_map(|r| Some((r.start? as usize, r.length? as usize, mention_aci(r)?)))
@@ -643,7 +755,10 @@ fn resolve_mentions(body: &str, ranges: &[BodyRange], names: &HashMap<String, St
         let name = if aci == me {
             "Bạn".to_owned()
         } else {
-            names.get(&aci).cloned().unwrap_or_else(|| aci.chars().take(8).collect())
+            names
+                .get(&aci)
+                .cloned()
+                .unwrap_or_else(|| aci.chars().take(8).collect())
         };
         units.splice(start..start + len, format!("@{name}").encode_utf16());
     }
@@ -660,7 +775,11 @@ fn named_text(c: &Content, names: &HashMap<String, String>, me: &ServiceId) -> O
 
 fn mentions_me(c: &Content, me: &ServiceId) -> bool {
     let me = me.service_id_string();
-    data(c).is_some_and(|d| d.body_ranges.iter().any(|r| mention_aci(r).as_deref() == Some(me.as_str())))
+    data(c).is_some_and(|d| {
+        d.body_ranges
+            .iter()
+            .any(|r| mention_aci(r).as_deref() == Some(me.as_str()))
+    })
 }
 
 fn text(c: &Content) -> Option<String> {
@@ -811,9 +930,10 @@ impl Inbox {
             self.names.clone()
         };
         if refresh_directory {
-            for (id, name) in sqlx::query_as::<_, (String, String)>("SELECT id,name FROM sam_contacts")
-                .fetch_all(&self.db)
-                .await?
+            for (id, name) in
+                sqlx::query_as::<_, (String, String)>("SELECT id,name FROM sam_contacts")
+                    .fetch_all(&self.db)
+                    .await?
             {
                 if let Some(service) = ServiceId::parse_from_service_id_string(&id) {
                     names.insert(id.clone(), name);
@@ -904,7 +1024,8 @@ impl Inbox {
                         break;
                     }
                 }
-                self.summaries.insert(id.clone(), (max_ts, last.clone(), ts));
+                self.summaries
+                    .insert(id.clone(), (max_ts, last.clone(), ts));
                 (last, ts)
             };
             let (pinned, archived, muted, over) =
@@ -923,16 +1044,15 @@ impl Inbox {
         let mut poll_votes: HashMap<u64, HashMap<String, (u32, Vec<u32>)>> = HashMap::new();
         let mut poll_closed: HashSet<u64> = HashSet::new();
         let mut poll_meta: HashMap<u64, (String, bool, Vec<String>)> = HashMap::new();
-        let receipts: HashMap<u64, i32> = sqlx::query_as::<_, (i64, i32)>(
-            "SELECT ts,status FROM sam_receipts WHERE thread_id=?",
-        )
-        .bind(key(t))
-        .fetch_all(&self.db)
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(ts, st)| (ts as u64, st))
-        .collect();
+        let receipts: HashMap<u64, i32> =
+            sqlx::query_as::<_, (i64, i32)>("SELECT ts,status FROM sam_receipts WHERE thread_id=?")
+                .bind(key(t))
+                .fetch_all(&self.db)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(ts, st)| (ts as u64, st))
+                .collect();
         let mut cursor = before;
         while rows.len() < 60 {
             let mut scanned = 0;
@@ -995,7 +1115,9 @@ impl Inbox {
                         );
                     }
                 }
-                let Some(body) = named_text(&c, &self.names, &self.me) else { continue };
+                let Some(body) = named_text(&c, &self.names, &self.me) else {
+                    continue;
+                };
                 let id = c.metadata.sender.service_id_string();
                 let mine = c.metadata.sender == self.me
                     || matches!(c.body, ContentBody::SynchronizeMessage(_));
@@ -1038,7 +1160,10 @@ impl Inbox {
             let ts = r["ts"].as_u64().unwrap_or(0);
             if let Some((question, allow_multiple, opts)) = poll_meta.get(&ts) {
                 let votes_map = poll_votes.get(&ts);
-                let my_sel = votes_map.and_then(|m| m.get(&my_id)).map(|(_, idx)| idx.as_slice()).unwrap_or(&[]);
+                let my_sel = votes_map
+                    .and_then(|m| m.get(&my_id))
+                    .map(|(_, idx)| idx.as_slice())
+                    .unwrap_or(&[]);
                 let mut total_voters = 0usize;
                 let mut counts = vec![0usize; opts.len()];
                 if let Some(m) = votes_map {
@@ -1137,9 +1262,6 @@ impl Inbox {
     }
     async fn request(&mut self, m: &mut Client, q: &Value) -> Result<Value> {
         let op = q["op"].as_str().unwrap_or("");
-        if matches!(op, "list" | "open" | "history" | "search") {
-            index_pending(&self.db).await?;
-        }
         if op == "list" {
             return self.list(m.store()).await;
         }
@@ -1177,22 +1299,21 @@ impl Inbox {
                     .unwrap_or_else(|| sender.clone());
                 let (kind, text_body, bg) = match &st.message.attachment {
                     Some(presage::proto::story_message::Attachment::TextAttachment(ta)) => {
-                        let color = ta
-                            .background
-                            .as_ref()
-                            .and_then(|b| match b {
-                                presage::proto::text_attachment::Background::Color(c) => {
-                                    Some(format!("#{:06x}", c & 0xffffff))
-                                }
-                                presage::proto::text_attachment::Background::Gradient(g) => {
-                                    g.colors.first().map(|c| format!("#{:06x}", c & 0xffffff))
-                                }
-                            });
+                        let color = ta.background.as_ref().and_then(|b| match b {
+                            presage::proto::text_attachment::Background::Color(c) => {
+                                Some(format!("#{:06x}", c & 0xffffff))
+                            }
+                            presage::proto::text_attachment::Background::Gradient(g) => {
+                                g.colors.first().map(|c| format!("#{:06x}", c & 0xffffff))
+                            }
+                        });
                         ("text", ta.text.clone().unwrap_or_default(), color)
                     }
                     Some(presage::proto::story_message::Attachment::FileAttachment(fa)) => (
                         "media",
-                        fa.caption.clone().unwrap_or_else(|| "[Ảnh/Video Story]".into()),
+                        fa.caption
+                            .clone()
+                            .unwrap_or_else(|| "[Ảnh/Video Story]".into()),
                         None,
                     ),
                     None => ("empty", String::new(), None),
@@ -1224,7 +1345,11 @@ impl Inbox {
                 .unwrap_or("");
             let member_ids: Vec<String> = q["detail"]["members"]
                 .as_array()
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .collect()
+                })
                 .unwrap_or_default();
             let (mk, name) = groups::create(m, title, &member_ids).await?;
             let t = Thread::Group(mk);
@@ -1286,7 +1411,11 @@ impl Inbox {
                     self.read(t).await?
                 }
                 return self
-                    .history(m.store(), t, q["before"].as_u64().unwrap_or(i64::MAX as u64))
+                    .history(
+                        m.store(),
+                        t,
+                        q["before"].as_u64().unwrap_or(i64::MAX as u64),
+                    )
                     .await;
             }
             "search" => {
@@ -1325,7 +1454,9 @@ impl Inbox {
                 let mut store = m.store().clone();
                 store.clear_thread(t).await?;
                 sqlx::query("UPDATE sam_thread_state SET unread_override=0 WHERE id=?")
-                    .bind(id).execute(&self.db).await?;
+                    .bind(id)
+                    .execute(&self.db)
+                    .await?;
                 self.summaries.remove(id);
                 return Ok(json!(true));
             }
@@ -1386,7 +1517,11 @@ impl Inbox {
                 };
                 let member_ids: Vec<String> = detail["members"]
                     .as_array()
-                    .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|v| v.as_str().map(str::to_string))
+                            .collect()
+                    })
                     .unwrap_or_default();
                 let count = groups::add_members(m, *mk, &member_ids).await?;
                 self.last_directory_sync = None;
@@ -1469,10 +1604,33 @@ fn fail(q: &Value, error: &str) {
         emit("reply", json!({"seq":q["seq"],"error":error}));
     }
 }
+fn receive_events(
+    mut stream: futures::stream::LocalBoxStream<'static, Received>,
+) -> tokio::sync::mpsc::Receiver<Received> {
+    let (tx, rx) = tokio::sync::mpsc::channel(1);
+    // Presage can hold a SQLite write transaction between stream polls.
+    // Keep polling it while the command loop waits for that write lock.
+    tokio::task::spawn_local(async move {
+        loop {
+            tokio::select! {
+                biased;
+                _ = tx.closed() => break,
+                item = stream.next() => {
+                    let Some(item) = item else { break };
+                    if tx.send(item).await.is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    });
+    rx
+}
+
 /// Next event from the live socket; waits forever while reconnecting.
-async fn next_item(s: &mut Option<futures::stream::LocalBoxStream<'static, Received>>) -> Option<Received> {
+async fn next_item(s: &mut Option<tokio::sync::mpsc::Receiver<Received>>) -> Option<Received> {
     match s {
-        Some(s) => s.next().await,
+        Some(s) => s.recv().await,
         None => std::future::pending().await,
     }
 }
@@ -1653,7 +1811,9 @@ async fn run() -> Result<()> {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/'))
     );
     let mut lines = stdin.lines();
-    let (store, db) = database(&path, password).await.context(UserMsg(DB_FAILED.into()))?;
+    let (store, db) = database(&path, password)
+        .await
+        .context(UserMsg(DB_FAILED.into()))?;
     let mut client = if store.is_registered().await {
         Manager::load_registered(store.clone())
             .await
@@ -1694,16 +1854,23 @@ async fn run() -> Result<()> {
     let mut status = None;
     if let Some(key) = client.registration_data().ephemeral_backup_key() {
         emit("qr", json!({"state":"transferring"}));
-        status=Some(match tokio::time::timeout(Duration::from_secs(600),transfer::receive(&client,&db,key)).await {
-            Ok(Ok(n))=>format!("Đã nhập {n} tin nhắn Signal."),
-            r=>{
-                match r {
-                    Ok(Err(e))=>diag!("history transfer failed: {e:#}"),
-                    _=>diag!("history transfer timed out"),
+        status = Some(
+            match tokio::time::timeout(
+                Duration::from_secs(600),
+                transfer::receive(&client, &db, key),
+            )
+            .await
+            {
+                Ok(Ok(n)) => format!("Đã nhập {n} tin nhắn Signal."),
+                r => {
+                    match r {
+                        Ok(Err(e)) => diag!("history transfer failed: {e:#}"),
+                        _ => diag!("history transfer timed out"),
+                    }
+                    "Không nhận được lịch sử Signal. Hãy giữ điện thoại kết nối và chọn chuyển lịch sử khi liên kết profile mới.".into()
                 }
-                "Không nhận được lịch sử Signal. Hãy giữ điện thoại kết nối và chọn chuyển lịch sử khi liên kết profile mới.".into()
-            }
-        });
+            },
+        );
     }
     let me = client.registration_data().service_ids.aci().into();
     let mut inbox = Inbox {
@@ -1730,7 +1897,11 @@ async fn run() -> Result<()> {
                 }
                 let sending = matches!(op, "send" | "file");
                 let job = async {
-                    if sending { outbound(&mut m, &t, &q).await } else { control(&mut m, me, &t, &q).await }
+                    if sending {
+                        outbound(&mut m, &t, &q).await
+                    } else {
+                        control(&mut m, me, &t, &q).await
+                    }
                 };
                 let res = tokio::time::timeout(op_limit(op), job).await;
                 if !matches!(op, "typing" | "receipt") {
@@ -1749,9 +1920,15 @@ async fn run() -> Result<()> {
                     }
                     Ok(Err(e)) if !sending || user_text(&e, "") != UNCONFIRMED => {
                         let fallback = match op {
-                            "edit" => "Signal chưa lưu được bản sửa. Kiểm tra kết nối và xem tin gốc còn có thể sửa không.",
-                            "send" | "file" => "Không gửi được Signal. Kiểm tra kết nối rồi thử lại.",
-                            _ => "Không thực hiện được thao tác Signal. Kiểm tra kết nối và thử lại.",
+                            "edit" => {
+                                "Signal chưa lưu được bản sửa. Kiểm tra kết nối và xem tin gốc còn có thể sửa không."
+                            }
+                            "send" | "file" => {
+                                "Không gửi được Signal. Kiểm tra kết nối rồi thử lại."
+                            }
+                            _ => {
+                                "Không thực hiện được thao tác Signal. Kiểm tra kết nối và thử lại."
+                            }
                         };
                         fail(&q, &user_text(&e, fallback));
                     }
@@ -1771,32 +1948,49 @@ async fn run() -> Result<()> {
     let (ping_tx, mut ping_rx) = tokio::sync::mpsc::unbounded_channel::<bool>();
     let mut unlinked = false;
     let mut reconnect_now = false;
-    let mut stream = match tokio::time::timeout(Duration::from_secs(20), client.receive_messages()).await {
-        Ok(Ok(s)) => Some(s.boxed_local()),
-        Ok(Err(e)) if is_unlinked_error(&format!("{e:?}")) => {
-            diag!("connect rejected: {e:?}");
-            if matches!(
-                tokio::time::timeout(Duration::from_secs(8), client.whoami()).await,
-                Ok(Err(w)) if is_unlinked_error(&format!("{w:?}"))
-            ) {
-                diag!("device is unlinked");
-                unlinked = true;
-            } else {
+    let mut stream =
+        match tokio::time::timeout(Duration::from_secs(20), client.receive_messages()).await {
+            Ok(Ok(s)) => Some(receive_events(s.boxed_local())),
+            Ok(Err(e)) if is_unlinked_error(&format!("{e:?}")) => {
+                diag!("connect rejected: {e:?}");
+                if matches!(
+                    tokio::time::timeout(Duration::from_secs(8), client.whoami()).await,
+                    Ok(Err(w)) if is_unlinked_error(&format!("{w:?}"))
+                ) {
+                    diag!("device is unlinked");
+                    unlinked = true;
+                } else {
+                    reconnect_now = true;
+                }
+                None
+            }
+            res => {
+                match res {
+                    Ok(Err(e)) => diag!("connect failed: {e:?}"),
+                    _ => diag!("connect timed out"),
+                }
                 reconnect_now = true;
+                None
             }
-            None
-        }
-        res => {
-            match res {
-                Ok(Err(e)) => diag!("connect failed: {e:?}"),
-                _ => diag!("connect timed out"),
+        };
+    // SQLite can wait for a writer for up to busy_timeout. Keep that wait
+    // outside the receive loop and coalesce pending cache invalidations.
+    let (expired_tx, mut expired_rx) = tokio::sync::mpsc::channel(1);
+    let expiry_db = inbox.db.clone();
+    tokio::task::spawn_local(async move {
+        let mut expiry = tokio::time::interval(Duration::from_secs(5));
+        expiry.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            expiry.tick().await;
+            match purge(&expiry_db).await {
+                Ok(true) => {
+                    let _ = expired_tx.try_send(());
+                }
+                Ok(false) => {}
+                Err(e) => diag!("purge failed: {e:#}"),
             }
-            reconnect_now = true;
-            None
         }
-    };
-    let mut expiry = tokio::time::interval(Duration::from_secs(5));
-    expiry.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    });
     // Coalesce bursts during initial backlog sync (75ms, matching Signal Desktop's MessageReceiver batcher).
     let mut flush = tokio::time::interval(Duration::from_millis(75));
     flush.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -1830,7 +2024,8 @@ async fn run() -> Result<()> {
             tokio::task::spawn_local(async move {
                 let mut wait = 1u64;
                 loop {
-                    match tokio::time::timeout(Duration::from_secs(20), c.receive_messages()).await {
+                    match tokio::time::timeout(Duration::from_secs(20), c.receive_messages()).await
+                    {
                         Ok(Ok(s)) => {
                             let _ = tx.send(Some(s.boxed_local()));
                             return;
@@ -1859,7 +2054,7 @@ async fn run() -> Result<()> {
             reconnecting = false;
             match res {
                 Some(s) => {
-                    stream = Some(s);
+                    stream = Some(receive_events(s));
                     synced = false;
                     dirty = true;
                     last_activity = tokio::time::Instant::now();
@@ -1886,16 +2081,9 @@ async fn run() -> Result<()> {
                 }
             }
         },
-        _=expiry.tick()=>{
-            // A busy or locked database must not take the whole worker down.
-            match purge(&inbox.db).await {
-                Ok(true) => {
-                    inbox.summaries.clear();
-                    emit("expiredMessages",Value::Null);
-                }
-                Ok(false) => {}
-                Err(e) => diag!("purge failed: {e:#}"),
-            }
+        Some(())=expired_rx.recv()=>{
+            inbox.summaries.clear();
+            emit("expiredMessages",Value::Null);
         },
         _=flush.tick()=>{if std::mem::take(&mut dirty) {emit("changed",Value::Null);}},
         _=health.tick()=>{
@@ -2060,6 +2248,7 @@ async fn run() -> Result<()> {
         }
         if q["op"]=="logout"{
         use presage::store::Store;
+        drop(stream);
         let remote=tokio::time::timeout(Duration::from_secs(12),client.unlink_self()).await;
         inbox.db.close().await;
         store.close().await?;
@@ -2095,6 +2284,17 @@ fn failure_text(e: &anyhow::Error) -> String {
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     diag!("sam-signal {} starting", env!("CARGO_PKG_VERSION"));
+    // If Sam-AIO dies without killing us, an orphan would keep signal.db locked
+    // and the next worker fails with "database is locked". Exit once reparented.
+    let parent = std::os::unix::process::parent_id();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            if std::os::unix::process::parent_id() != parent {
+                std::process::exit(0);
+            }
+        }
+    });
     if let Err(e) = tokio::task::LocalSet::new().run_until(run()).await {
         diag!("fatal: {e:#}");
         emit("failed", json!(failure_text(&e)));
@@ -2107,21 +2307,33 @@ mod tests {
 
     #[test]
     fn classifies_partial_group_member_errors() {
-        assert!(is_partial_group_member_error(&MessageSenderError::NoMessagesToSend));
-        assert!(is_partial_group_member_error(&MessageSenderError::MaximumRetriesLimitExceeded));
-        assert!(is_partial_group_member_error(&MessageSenderError::UntrustedIdentity {
-            address: contact(1),
-        }));
-        assert!(is_partial_group_member_error(&MessageSenderError::ServiceError(
-            ServiceError::RateLimitExceeded { retry_after: None },
-        )));
-        assert!(!is_partial_group_member_error(&MessageSenderError::ServiceError(
-            ServiceError::Unauthorized,
-        )));
-        assert!(!is_partial_group_member_error(&MessageSenderError::ProofRequired {
-            token: "t".into(),
-            options: vec![],
-        }));
+        use presage::libsignal_service::push_service::ServiceError;
+        assert!(is_partial_group_member_error(
+            &MessageSenderError::NoMessagesToSend
+        ));
+        assert!(is_partial_group_member_error(
+            &MessageSenderError::MaximumRetriesLimitExceeded
+        ));
+        assert!(is_partial_group_member_error(
+            &MessageSenderError::UntrustedIdentity {
+                address: contact(1),
+            }
+        ));
+        // The vendored sender only surfaces 429 when no member got the message.
+        assert!(!is_partial_group_member_error(
+            &MessageSenderError::ServiceError(ServiceError::RateLimitExceeded {
+                retry_after: None
+            },)
+        ));
+        assert!(!is_partial_group_member_error(
+            &MessageSenderError::ServiceError(ServiceError::Unauthorized,)
+        ));
+        assert!(!is_partial_group_member_error(
+            &MessageSenderError::ProofRequired {
+                token: "t".into(),
+                options: vec![],
+            }
+        ));
     }
 
     #[test]
@@ -2135,10 +2347,16 @@ mod tests {
 
     #[test]
     fn detects_unlinked_auth_errors() {
-        assert!(is_unlinked_error("ServiceError(WsError(Handshake(UnexpectedStatusCode(403))))"));
-        assert!(is_unlinked_error("ServiceError(WsError(Handshake(UnexpectedStatusCode(401))))"));
+        assert!(is_unlinked_error(
+            "ServiceError(WsError(Handshake(UnexpectedStatusCode(403))))"
+        ));
+        assert!(is_unlinked_error(
+            "ServiceError(WsError(Handshake(UnexpectedStatusCode(401))))"
+        ));
         assert!(is_unlinked_error("ServiceError(Unauthorized)"));
-        assert!(!is_unlinked_error("ServiceError(WsError(Handshake(UnexpectedStatusCode(503))))"));
+        assert!(!is_unlinked_error(
+            "ServiceError(WsError(Handshake(UnexpectedStatusCode(503))))"
+        ));
         assert!(!is_unlinked_error("timed out"));
     }
 
@@ -2152,7 +2370,10 @@ mod tests {
         // Only offsets that hold a placeholder and carry a valid ACI are kept.
         assert_eq!(ranges.len(), 2);
         let names = HashMap::from([(aci.to_owned(), "Minh Khôi".to_owned())]);
-        assert_eq!(resolve_mentions(body, &ranges, &names, me), "Chào @Minh Khôi và @Bạn 👋");
+        assert_eq!(
+            resolve_mentions(body, &ranges, &names, me),
+            "Chào @Minh Khôi và @Bạn 👋"
+        );
         assert_eq!(resolve_mentions("không tag", &[], &names, me), "không tag");
     }
 
@@ -2186,7 +2407,14 @@ mod tests {
 
     #[test]
     fn network_commands_are_queued_and_bounded() {
-        for op in ["send", "typing", "receipt", "react", "edit", "signalSendSticker"] {
+        for op in [
+            "send",
+            "typing",
+            "receipt",
+            "react",
+            "edit",
+            "signalSendSticker",
+        ] {
             assert!(QUEUED.contains(&op));
         }
         assert!(!QUEUED.contains(&"list"));
@@ -2231,6 +2459,39 @@ mod tests {
             }),
         });
         event
+    }
+
+    #[tokio::test]
+    async fn receive_commits_while_inbox_waits_for_sqlite() -> Result<()> {
+        tokio::task::LocalSet::new()
+            .run_until(async {
+                let dir = tempfile::tempdir()?;
+                let (_store, db) = database(&dir.path().join("signal.db"), "test").await?;
+                let receive_db = db.clone();
+                let (locked_tx, locked_rx) = oneshot::channel();
+                let (commit_tx, commit_rx) = oneshot::channel();
+                let stream = futures::stream::once(async move {
+                    let tx = receive_db.begin_with("BEGIN IMMEDIATE").await.unwrap();
+                    locked_tx.send(()).unwrap();
+                    commit_rx.await.unwrap();
+                    tx.commit().await.unwrap();
+                    Received::QueueEmpty
+                });
+                let mut events = receive_events(stream.boxed_local());
+
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    locked_rx.await?;
+                    let mut cleanup = std::pin::pin!(purge(&db));
+                    assert!(futures::poll!(&mut cleanup).is_pending());
+                    commit_tx.send(()).unwrap();
+                    assert!(!cleanup.await?);
+                    assert!(matches!(events.recv().await, Some(Received::QueueEmpty)));
+                    Ok::<_, anyhow::Error>(())
+                })
+                .await??;
+                Ok(())
+            })
+            .await
     }
 
     #[tokio::test]

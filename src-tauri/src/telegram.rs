@@ -28,9 +28,7 @@ use std::{
 };
 use tokio::sync::mpsc::Receiver;
 
-fn emit(event: &str, data: Value) {
-    println!("SAM8:{}", json!({"event":event,"data":data}));
-}
+use crate::sam_chat::emit;
 fn reply(q: &Value, data: Value) {
     emit("reply", json!({"seq":q["seq"],"data":data}));
 }

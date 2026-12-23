@@ -5,16 +5,7 @@ use serde_json::{json, Value};
 use std::io::{self, BufRead};
 use zalo_app::AppCore;
 
-fn emit(event: &str, data: Value) {
-    #[derive(serde::Serialize)]
-    struct Event<'a> {
-        event: &'a str,
-        data: Value,
-    }
-    if let Ok(line) = serde_json::to_string(&Event { event, data }) {
-        println!("SAM8:{line}");
-    }
-}
+use crate::sam_chat::emit;
 
 fn file_fields(content: &Value) -> Value {
     let parsed = content

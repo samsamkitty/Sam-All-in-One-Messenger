@@ -42,6 +42,20 @@ impl Chats {
     pub fn remove(&self, profile: &str) {
         if let Ok(mut workers) = self.0.lock() { workers.remove(profile); }
     }
+    pub fn clear(&self) {
+        if let Ok(mut workers) = self.0.lock() { workers.clear(); }
+    }
+}
+pub(crate) fn valid_profile(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 120
+        && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+}
+pub(crate) fn emit(event: &str, data: Value) {
+    // ponytail: exit cleanly on EPIPE when parent drops stdout instead of println! panic
+    if writeln!(std::io::stdout().lock(), "SAM8:{}", json!({"event":event,"data":data})).is_err() {
+        std::process::exit(0);
+    }
 }
 #[tauri::command]
 pub async fn sam_chat(
@@ -51,12 +65,7 @@ pub async fn sam_chat(
     data: Value,
 ) -> Result<Value, String> {
     shell(&webview)?;
-    if profile.is_empty()
-        || profile.len() > 120
-        || !profile
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
-    {
+    if !valid_profile(&profile) {
         return Err("Hồ sơ không hợp lệ".into());
     }
     let state = webview.state::<Arc<Chats>>().inner().clone();
@@ -259,7 +268,16 @@ return paths"#);
  return Ok(json!(batch))
  }
  if !matches!(op.as_str(),"clearHistory"|"people"|"newPeer"|"tgIntro"|"tgAddContact"|"signalInviteLink"|"signalPollCreate"|"signalPollVote"|"signalPollEnd"|"signalStickerPacks"|"signalStickerImg"|"signalSendSticker"|"signalStories"|"signalStoryView"|"signalVoice"|"signalGroupMembers"|"signalGroupCreate"|"signalGroupRename"|"signalGroupAdd"|"signalGroupRemove"|"signalGroupLeave"|"signalGroupJoin"|"tgPollCreate"|"tgPollVote"|"tgTranslate"|"tgSearchGlobal"|"tgSaved"|"tgScheduled"|"tgScheduledSendNow"|"tgScheduledDelete"|"tgDraft"|"tgTtl"|"tgSessions"|"tgSessionKill"|"tgStories"|"tgSavedGifs"|"tgSendGif"|"tgPeerMeta"|"waCreate"|"waJoin"|"waInvite"|"waEdit"|"waDelete"|"waArchive"|"waUnread"|"waPollCreate"|"waGroupInfo"|"waGroupRename"|"waGroupRemove"|"waGroupPromote"|"waGroupDemote"|"waGroupLeave"|"waGroupInviteLink"|"waEphemeral"|"waBlock"|"waVoice"|"zTools"|"waImport"|"waGroups"|"waMedia"|"waHistory"|"zaloSticker"|"zaloPhoto"|"signalMedia"|"tgMedia"|"tgMiniApp"|"tgInlineFile"|"tgCancel"|"tgEdit"|"tgDelete"|"tgPinMessage"|"tgJump"|"tgForward"|"tgUnread"|"tgArchive"|"tgInfo"|"tgJoin"|"tgLeave"|"tgStickers"|"tgStickerPacks"|"tgCreateChat"|"tgTopics"|"tgThread"|"tgThreadSend"|"tgFolders"|"tgInvite"|"tgKick"|"tgInlineQuery"|"tgInlineSend"|"tgSendSticker"|"botMenu"|"botCallback"|"botLink"|"password"|"list"|"avatar"|"open"|"history"|"file"|"send"|"logout"|"signin"|"typing"|"read"|"pin"|"unpin"|"edit"|"delete"|"threadPin"|"threadArchive"|"threadMute"|"unread"|"mute"|"star"|"react"|"recall"|"forward"|"alias"|"remind"|"pollCreate"|"groupCreate"|"invite"|"search"|"stickers"|"sticker"|"thumb"|"preview"|"save"){return Err("Lệnh không hợp lệ".into())}
- writeln!(w.child.stdin.as_mut().ok_or("stdin")?,"{}",request).map_err(err)?;
+ let sent = w
+     .child
+     .stdin
+     .as_mut()
+     .ok_or_else(|| std::io::Error::other("stdin"))
+     .and_then(|stdin| writeln!(stdin, "{request}"));
+ if let Err(e) = sent {
+     workers.remove(&profile);
+     return Err(err(e));
+ }
  Ok(json!(true))
  }).await.map_err(|e|e.to_string())?
 }
@@ -377,5 +395,43 @@ mod telegram_playback_tests {
             assert_eq!(telegram_media_range(Some(range), 100), None);
         }
         assert_eq!(telegram_media_range(None, 0), None);
+    }
+
+    #[test]
+    fn validates_profile_ids_and_clears_workers_with_tempdirs() {
+        use super::{valid_profile, Chats, Worker};
+        use std::process::{Command, Stdio};
+        use std::sync::mpsc::sync_channel;
+
+        assert!(valid_profile("signal_1797400736724"));
+        assert!(valid_profile("tg-1"));
+        for bad in ["", "../sam-chat", "a/b", "a b", &"x".repeat(121)] {
+            assert!(!valid_profile(bad), "accepted {bad}");
+        }
+
+        let dir = tempfile::Builder::new().prefix("telegram-play-").tempdir().unwrap();
+        let dir_path = dir.path().to_path_buf();
+        let child = Command::new("/bin/sleep")
+            .arg("30")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let (_tx, rx) = sync_channel(1);
+        let chats = Chats::default();
+        chats.0.lock().unwrap().insert(
+            "tg_1".into(),
+            Worker { child, rx, playback: Some((dir, [0u8; 32])) },
+        );
+        assert!(dir_path.exists());
+        chats.clear();
+        assert!(!dir_path.exists());
+        assert!(!Command::new("/bin/kill")
+            .args(["-0", &pid.to_string()])
+            .stderr(Stdio::null())
+            .status()
+            .unwrap()
+            .success());
     }
 }

@@ -105,7 +105,9 @@ async fn attachment(
             break;
         }
         encrypted.extend_from_slice(&buf[..n]);
-        if let Some(seq) = progress.filter(|_| total > 0 && encrypted.len() - reported >= 256 * 1024) {
+        if let Some(seq) =
+            progress.filter(|_| total > 0 && encrypted.len() - reported >= 256 * 1024)
+        {
             reported = encrypted.len();
             let bytes = (reported as u64).min(total);
             emit("tgDownload", json!({"seq":seq,"bytes":bytes,"size":total}));
@@ -216,11 +218,18 @@ pub struct Prepared {
 pub fn prepare(bytes: Vec<u8>, mime: String, name: String) -> Prepared {
     const EDGE: u32 = 2048;
     const KEEP_UNDER: usize = 1024 * 1024;
-    let keep = |bytes, size| Prepared { bytes, mime: mime.clone(), name: name.clone(), size };
+    let keep = |bytes, size| Prepared {
+        bytes,
+        mime: mime.clone(),
+        name: name.clone(),
+        size,
+    };
     if !matches!(mime.as_str(), "image/png" | "image/jpeg") {
         return keep(bytes, None);
     }
-    let Ok(img) = image::load_from_memory(&bytes) else { return keep(bytes, None) };
+    let Ok(img) = image::load_from_memory(&bytes) else {
+        return keep(bytes, None);
+    };
     let (w, h) = (img.width(), img.height());
     if bytes.len() <= KEEP_UNDER && w.max(h) <= EDGE {
         return keep(bytes, Some((w, h)));
@@ -247,7 +256,10 @@ pub fn prepare(bytes: Vec<u8>, mime: String, name: String) -> Prepared {
     if encoded.is_err() || out.len() >= bytes.len() {
         return keep(bytes, Some((w, h)));
     }
-    let stem = Path::new(&name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or(name.clone());
+    let stem = Path::new(&name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or(name.clone());
     Prepared {
         size: Some((img.width(), img.height())),
         bytes: out,
@@ -267,7 +279,9 @@ mod tests {
             image::Rgb([(n >> 24) as u8, (n >> 16) as u8, (x / 12) as u8])
         });
         let mut png = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgb8(big).write_to(&mut png, image::ImageFormat::Png).unwrap();
+        image::DynamicImage::ImageRgb8(big)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
         let png = png.into_inner();
         let p = prepare(png.clone(), "image/png".into(), "Ảnh 1.png".into());
         assert_eq!(p.mime, "image/jpeg");
@@ -276,10 +290,15 @@ mod tests {
         assert!(p.bytes.len() < png.len());
 
         let mut small = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgb8(image::RgbImage::new(40, 30)).write_to(&mut small, image::ImageFormat::Png).unwrap();
+        image::DynamicImage::ImageRgb8(image::RgbImage::new(40, 30))
+            .write_to(&mut small, image::ImageFormat::Png)
+            .unwrap();
         let small = small.into_inner();
         let p = prepare(small.clone(), "image/png".into(), "a.png".into());
-        assert_eq!((p.bytes, p.mime, p.size), (small, "image/png".to_string(), Some((40, 30))));
+        assert_eq!(
+            (p.bytes, p.mime, p.size),
+            (small, "image/png".to_string(), Some((40, 30)))
+        );
     }
     #[test]
     fn both_integrity_formats() {

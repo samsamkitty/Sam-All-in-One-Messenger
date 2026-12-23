@@ -278,11 +278,7 @@ pub async fn add_members(
     Ok(added)
 }
 
-pub async fn remove_member(
-    client: &mut Client,
-    master_key: [u8; 32],
-    target: &str,
-) -> Result<()> {
+pub async fn remove_member(client: &mut Client, master_key: [u8; 32], target: &str) -> Result<()> {
     let Some(ServiceId::Aci(aci)) = ServiceId::parse_from_service_id_string(target) else {
         bail!("Thành viên không hợp lệ");
     };

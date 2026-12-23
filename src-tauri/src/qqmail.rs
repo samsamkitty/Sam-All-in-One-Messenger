@@ -30,12 +30,7 @@ pub enum MailRequest {
 }
 
 fn config(app: &AppHandle, profile: &str) -> Result<PathBuf, String> {
-    if profile.is_empty()
-        || profile.len() > 120
-        || !profile
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"_-".contains(&b))
-    {
+    if !crate::sam_chat::valid_profile(profile) {
         return Err("Hồ sơ QQ Mail không hợp lệ.".into());
     }
     Ok(app

@@ -20,6 +20,38 @@ use crate::{
 
 use super::{PushService, ServiceError};
 
+type Progress = std::sync::Arc<dyn Fn(u64, u64) + Send + Sync>;
+tokio::task_local! { static UPLOAD_PROGRESS: Progress; }
+
+pub async fn with_upload_progress<F: std::future::Future>(
+    report: impl Fn(u64, u64) + Send + Sync + 'static,
+    upload: F,
+) -> F::Output {
+    UPLOAD_PROGRESS.scope(std::sync::Arc::new(report), upload).await
+}
+
+fn upload_body(buf: Vec<u8>, total: u64) -> reqwest::Body {
+    // Hyper polls the stream in a separate task. Capture the callback now.
+    let Ok(report) = UPLOAD_PROGRESS.try_with(Clone::clone) else {
+        return buf.into();
+    };
+    let mut data = bytes::Bytes::from(buf);
+    let mut last = 0;
+    reqwest::Body::wrap_stream(futures::stream::poll_fn(move |_| {
+        if data.is_empty() {
+            return std::task::Poll::Ready(None);
+        }
+        let chunk = data.split_to(data.len().min(64 * 1024));
+        let sent = total.saturating_sub(data.len() as u64);
+        let percent = sent * 100 / total.max(1);
+        if percent > last {
+            report(sent, total);
+            last = percent;
+        }
+        std::task::Poll::Ready(Some(Ok::<_, io::Error>(chunk)))
+    }))
+}
+
 #[derive(Debug, serde::Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct AttachmentV2UploadAttributes {
@@ -382,17 +414,18 @@ impl PushService {
 
         trace!("digested content");
 
-        let mut request = self.request(
+        let mut request = self.upload_client.request(
             Method::PUT,
-            Endpoint::cdn_url(2, resumable_url),
-            HttpAuthOverride::Unidentified,
-        )?;
+            Endpoint::cdn_url(2, resumable_url).into_url(&self.cfg)?,
+        );
 
         if let Some(content_range) = resume_info.content_range {
             request = request.header(CONTENT_RANGE, content_range);
         }
 
-        request.body(buf).send().await?.error_for_status()?;
+        request.header(CONTENT_LENGTH, buf.len())
+            .body(upload_body(buf, content_length))
+            .send().await?.error_for_status()?;
 
         Ok(AttachmentDigest {
             digest: digester.finalize(),
@@ -436,11 +469,10 @@ impl PushService {
 
         trace!("digested content");
 
-        let mut request = self.request(
+        let mut request = self.upload_client.request(
             Method::PATCH,
-            Endpoint::cdn(3, resumable_url.path()),
-            HttpAuthOverride::Unidentified,
-        )?;
+            Endpoint::cdn(3, resumable_url.path()).into_url(&self.cfg)?,
+        );
 
         for (key, value) in headers {
             request = request.header(key, value);
@@ -451,7 +483,8 @@ impl PushService {
             .header("Upload-Offset", resume_info.content_start)
             .header("Upload-Length", buf.len())
             .header(CONTENT_TYPE, "application/offset+octet-stream")
-            .body(buf)
+            .header(CONTENT_LENGTH, buf.len())
+            .body(upload_body(buf, content_length))
             .send()
             .await?
             .error_for_status()?;

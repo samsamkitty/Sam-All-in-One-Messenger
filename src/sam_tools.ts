@@ -178,7 +178,7 @@ function makeTextTool(
     el.querySelector("#st-copy")!.addEventListener("click", async (e) => {
       await navigator.clipboard.writeText(out.textContent || "");
       const btn = e.target as HTMLButtonElement;
-      btn.textContent = "Đã sao chép!";
+      btn.textContent = "Đã sao chép";
       setTimeout(() => (btn.textContent = "Sao chép kết quả"), 1200);
     });
     el.querySelector("#st-pin-note")!.addEventListener("click", () => {
@@ -1903,7 +1903,7 @@ export const SAM_TOOLS: SamToolItem[] = [
         timer = setInterval(() => {
           if (!disp.isConnected) { clearInterval(timer); return; }
           if (secLeft > 0) { secLeft--; renderTime(); }
-          else { clearInterval(timer); disp.textContent = "Hết giờ! 🔔"; }
+          else { clearInterval(timer); disp.textContent = "Hết giờ"; }
         }, 1000);
       });
       el.querySelector("#pm-stop")!.addEventListener("click", () => clearInterval(timer));

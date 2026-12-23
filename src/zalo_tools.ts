@@ -62,7 +62,8 @@ export class ZaloTools{
  this.layout=$('.z-layout');this.layout.classList.add('zt-layout');this.panel.hidden=this.menu.hidden=this.notice.hidden=this.head.hidden=this.bar.hidden=this.recent.hidden=true;
  this.layout.append(this.panel,this.menu,this.notice);
  this.layout.classList.add('zalo-pc');
- const more=this.btn('•••',()=>this.home());
+ const more=this.btn('',()=>this.home());
+ more.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="19" cy="12" r="1.25"/></svg>';
  more.title='Tiện ích Zalo';
  more.setAttribute('aria-label',more.title);
  $('.z-acts').prepend(more);
@@ -87,7 +88,7 @@ export class ZaloTools{
  const file=$('.z-file');
  $('.z-row').prepend(file);
  file.title='Chọn nhiều tệp · Tệp và video 1 GiB/tệp · Ảnh 10 MiB';
- $('.z-tools').append(this.btn('☺ Sticker',()=>this.picker('stickers')),this.btn('GIF',()=>this.picker('gifs')),this.btn('Aa',()=>this.format()),this.btn('@',()=>this.members(true)),this.btn('Tìm mọi tin',()=>this.search('')));
+ $('.z-tools').append(this.btn('Sticker',()=>this.picker('stickers')),this.btn('GIF',()=>this.picker('gifs')),this.btn('Aa',()=>this.format()),this.btn('@',()=>this.members(true)),this.btn('Tìm mọi tin',()=>this.search('')));
  h.input.addEventListener('paste',e=>{
  const f=Array.from(e.clipboardData?.files||[]).find(f=>f.type.startsWith('image/'));if(!f||!this.id)return;e.preventDefault();
  if(f.size>10*1024*1024)return h.error('Ảnh vượt 10 MB');
@@ -124,7 +125,12 @@ export class ZaloTools{
  private close(){this.stage++;this.panel.hidden=true;this.panel.replaceChildren();this.layout.classList.remove('zt-expanded');this.progress=undefined}
  private page(title:string){
  this.close();this.menu.hidden=true;this.panel.hidden=false;this.layout.classList.add('zt-expanded');
- const nav=el('div','','zt-nav'),body=el('div','','zt-body');nav.append(this.btn('☰',()=>this.home()),el('strong',title),this.btn('×',()=>this.close()));this.panel.append(nav,body);return body
+ const menuBtn=this.btn('',()=>this.home()),closeBtn=this.btn('',()=>this.close());
+ menuBtn.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+ menuBtn.title='Mục lục tiện ích';menuBtn.setAttribute('aria-label',menuBtn.title);
+ closeBtn.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+ closeBtn.title='Đóng bảng';closeBtn.setAttribute('aria-label',closeBtn.title);
+ const nav=el('div','','zt-nav'),body=el('div','','zt-body');nav.append(menuBtn,el('strong',title),closeBtn);this.panel.append(nav,body);return body
  }
  private ask(text:string,fn:()=>unknown){
  const page=this.page('Xác nhận');page.append(el('p',text),this.btn('Hủy',()=>this.close()),this.btn('Xác nhận',async()=>{await fn();if(page.isConnected)this.close()},'primary'))
@@ -211,7 +217,7 @@ export class ZaloTools{
  }
  matches(t:Thread){return !this.filter||this.labels[t.id]===this.filter}
  row(t:Thread,b:HTMLElement){
- const tag=this.labels[t.id];if(t.pinned||tag)b.querySelector('b')?.prepend(el('small',(t.pinned?'📌 ':'')+(tag?tag+' · ':''),'zt-tag'));
+ const tag=this.labels[t.id];if(t.pinned||tag)b.querySelector('b')?.prepend(el('small',(t.pinned?'Ghim · ':'')+(tag?tag+' · ':''),'zt-tag'));
  b.oncontextmenu=e=>this.popup(e,[
    ...this.threadActions(t),
    this.btn('Xóa lịch sử trò chuyện',()=>{
@@ -403,7 +409,7 @@ export class ZaloTools{
    vbtn('+','Phóng to',()=>{zoom=Math.min(4,Math.round((zoom+.25)*100)/100);transform()}),
    vbtn('↻','Xoay 90°',()=>{turn+=90;transform()}),
    sep(),
-   vbtn('✕ Đóng','Đóng (Esc)',()=>dlg.close(),'close')
+   vbtn('Đóng','Đóng (Esc)',()=>dlg.close(),'close')
  );
  frame.append(img);
  frame.onclick=e=>{if(e.target===frame)dlg.close()};

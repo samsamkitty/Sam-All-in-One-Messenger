@@ -5,7 +5,7 @@
 <br />
 <br />
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.5_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.5/Sam-AIO_0.2.5_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.6_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.6/Sam-AIO_0.2.6_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
@@ -32,6 +32,12 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 </p>
 
 </div>
+
+## Có gì mới trong v0.2.6
+
+- **Gửi tệp trên Signal** — Tải lên tối đa hai tệp cùng lúc, giữ nguyên thứ tự đính kèm. Mỗi tệp có tiến độ riêng và được thử lại khi gặp lỗi mạng tạm thời.
+- **Nhận tin trên Signal** — Worker tiếp tục đọc dữ liệu từ mạng khi SQLite bận và tự kết nối lại khi luồng nhận đóng. Nếu ứng dụng thoát đột ngột, worker tự dừng để giải phóng cơ sở dữ liệu.
+- **Giao diện** — Cập nhật khung chat, thanh tài khoản và ô tìm kiếm Sam-Tool. Hộp thoại gỡ tài khoản giải thích rõ dữ liệu nào sẽ bị xóa trên máy.
 
 ---
 
@@ -160,7 +166,7 @@ Dữ liệu nằm ngoài gói ứng dụng (`~/Library/Application Support/com.s
 
 ## 📦 Cài đặt
 
-1. Tải trực tiếp [**Sam-AIO_0.2.5_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.5/Sam-AIO_0.2.5_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
+1. Tải trực tiếp [**Sam-AIO_0.2.6_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.6/Sam-AIO_0.2.6_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
 2. Mở `.dmg`, kéo **Sam-AIO.app** vào **Applications**.
 
 > [!TIP]
@@ -241,6 +247,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
+| **0.2.6** | Signal tải song song hai tệp, tự kết nối lại và giải phóng DB khi app thoát đột ngột. Cập nhật giao diện chat và Sam-Tool. |
 | **0.2.5** | Bổ sung **cooldown HTTP 429 theo từng thành viên nhóm** ngay trong `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, tuân thủ `Retry-After` `PT600S`, bỏ qua thành viên đang cooldown mà không spam `get_pre_key` hay làm kẹt nhóm) · dừng retry mù 500ms khi dính `RateLimitExceeded` |
 | **0.2.4** | Sửa lỗi gửi & sửa tin nhóm Signal bị kẹt `Chưa xác nhận` dù đã sang mobile (xử lý lỗi cục bộ 1 thành viên trong `send_group_body`, tự `clear_sessions` khi `UntrustedIdentity`, lưu cục bộ & ghi đầy đủ lỗi gốc ra `worker.log`) |
 | **0.2.3** | Chẩn đoán Signal worker (`worker.log` quyền `0600`, xoay vòng `1 MB`, không ghi tin/khóa/QR) · phân tách rõ lỗi khởi động (mở DB vs đọc phiên) · lỗi `purge`/JSON hỏng không làm sập worker · GitHub Actions CI macOS (`15` test + release build + smoke test QR) — đóng góp bởi [@kng1394](https://github.com/kng1394) (`Ti`) |
