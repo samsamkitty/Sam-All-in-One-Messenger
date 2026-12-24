@@ -3,6 +3,7 @@ import { ChatMedia, type Attachment } from "./telegram_media";
 import "./zalo.css";
 
 // Static paths only. Keep native button titles and accessible names.
+type ChatTag = {id:string; name:string; start:number};
 type Person = {id:string; name:string; username?:string; phone?:string};
 const chatIcons = {
   "z-new": "M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M19 7v6m-3-3h6",
@@ -23,7 +24,7 @@ const chatIcons = {
 function renderChatIcons(root: HTMLElement) {
   for (const [name, path] of Object.entries(chatIcons)) {
     const button = root.querySelector<HTMLButtonElement>("button." + name);
-    if (!button) continue;
+    if (!button || button.classList.contains("wa-sync-chat")) continue;
     if (!button.title) button.title = button.textContent?.trim() ?? "";
     if (!button.hasAttribute("aria-label")) button.setAttribute("aria-label", button.title);
     if (name !== "z-send" && !button.closest(".z-shortcuts")) button.classList.add("z-icon");
@@ -32,6 +33,26 @@ function renderChatIcons(root: HTMLElement) {
       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
     if (label) button.append(label);
   }
+}
+
+type TelegramLinkCard = {
+  id?: string; title?: string; joined?: boolean; direct?: boolean;
+  approval?: boolean; pending?: boolean; paid?: boolean; count?: number;
+};
+
+function telegramChatTarget(url: URL): string | undefined {
+  if (!["https:", "http:"].includes(url.protocol) || url.port || url.username || url.password ||
+      !["t.me", "telegram.me", "www.t.me", "www.telegram.me"].includes(url.hostname)) return;
+  const path = url.pathname.replace(/\/$/, "");
+  // Preserve bot starts, share links, posts and other Telegram actions outside the join flow.
+  if (url.search && !url.searchParams.has("single")) return;
+  if (/^\/(?:\+|joinchat\/)[a-zA-Z0-9_-]{1,128}$/.test(path)) {
+    if (/^\/\+\d+$/.test(path)) return;
+    return "https://t.me" + path;
+  }
+  if (!/^\/[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(path) ||
+      /^\/(?:share|joinchat|addstickers|proxy|socks|login|addemoji|boost|contact|settings|support|iv|s|c)$/i.test(path)) return;
+  return "https://t.me" + path;
 }
 
 export type Thread = {
@@ -66,6 +87,7 @@ export type Message = {
   content?: unknown; quote?: unknown; reactions?:unknown; senderUid?:string; thread_id?:string;
   notice?: string;
   mentionsMe?: boolean;
+  signalTags?: (ChatTag & {length:number; isMe:boolean})[];
   edited?: boolean;
   editable?: boolean;
   sharedLink?: string;
@@ -166,6 +188,7 @@ export class NativeChatView {
     clearTimeout(this.hoverPrefetchTimer);
     const id = t.id;
     const lastTs = t.lastTs;
+    const revision = this.waRevision;
     const gen = this.generation;
     this.hoverPrefetchTimer = window.setTimeout(() => {
       if (!this.alive || !this.ready || this.generation !== gen || this.current === id || this.recent.has(id) || this.prefetching.has(id)) return;
@@ -175,7 +198,7 @@ export class NativeChatView {
         this.telegramWarm = { id, timestamp: lastTs, page };
       }
       void page.then(rows => {
-        if (this.generation === gen && this.current !== id && !this.recent.has(id) &&
+        if (revision === this.waRevision && this.generation === gen && this.current !== id && !this.recent.has(id) &&
             this.threads.some(row => row.id === id && row.lastTs === lastTs)) {
           this.cacheHistory(id, rows);
         }
@@ -210,6 +233,7 @@ export class NativeChatView {
 
   private async preloadHistory(rows: Thread[], gen: number) {
     if (this.platform === "telegram") return this.warmTelegram(rows,gen);
+    const revision = this.waRevision;
     const queue = rows.filter(t => t.lastTs > 0).slice(0, this.platform === "zalo" ? 5 : 8);
     // History does not send a read receipt. Only an explicit open does.
     const worker = async () => {
@@ -218,7 +242,7 @@ export class NativeChatView {
         if (this.current === chat.id || this.recent.has(chat.id)) continue;
         try {
           const page = await this.call<Message[]>("history", {id:chat.id});
-          if (this.generation === gen && this.current !== chat.id && !this.recent.has(chat.id)
+          if (revision === this.waRevision && this.generation === gen && this.current !== chat.id && !this.recent.has(chat.id)
             && this.threads.some(t => t.id === chat.id && t.lastTs === chat.lastTs))
             this.cacheHistory(chat.id, page);
         } catch { /* Opening the conversation will retry normally. */ }
@@ -285,7 +309,8 @@ export class NativeChatView {
         <aside>
           <header><h1>Tin nhắn</h1>
             <div class="z-acts">
-              <button class="z-refresh" title="Đồng bộ hội thoại" aria-label="Đồng bộ hội thoại">↻</button>
+              ${wa ? '<button class="z-refresh wa-sync-chat" type="button" aria-label="Đồng bộ chat">Đồng bộ chat</button>'
+                : '<button class="z-refresh" title="Đồng bộ hội thoại" aria-label="Đồng bộ hội thoại">↻</button>'}
               <button class="z-exit" title="Đăng xuất ${brand}" aria-label="Đăng xuất">⏻</button>
             </div>
           </header>
@@ -335,6 +360,7 @@ export class NativeChatView {
                 <button type="button" class="zt-button" aria-label="Hủy trả lời" title="Hủy trả lời">×</button>
               </div>` : ""}
               <div class="z-tools">
+                <button class="sig-at" type="button" title="Nhắc thành viên" hidden>@</button>
                 <button class="z-menu" hidden>Menu</button>
                 <button class="z-keyboard" hidden>Bàn phím</button>
                 <button class="tg-choose" hidden>Sticker</button>
@@ -552,8 +578,8 @@ export class NativeChatView {
     this.get(".wa-history button").onclick = () => void this.fetchWaHistory();
     this.get(".z-refresh").onclick = () => {
       if (wa) {
-        void this.syncWaGroups();
-        if (this.current && !this.current.startsWith("export:")) void this.fetchWaHistory();
+        void this.syncWaGroups(true);
+        void this.startWaSync();
       }
       this.pictures.clear();
       void this.refresh(true);
@@ -655,6 +681,7 @@ export class NativeChatView {
     }
     // ⌘V with files or an image (Finder copy, ⌘⇧⌃4 screenshot) sends them like a drop.
     this.input.onpaste = event => {
+      if (event.defaultPrevented) return;
       const data = event.clipboardData;
       if (!data?.types.includes("Files") || !this.current || !this.ready) return;
       const photo = Array.from(data.files).find(file => /^image\/(png|jpeg|webp)$/.test(file.type));
@@ -663,7 +690,10 @@ export class NativeChatView {
       const text = data.getData("text/plain");
       void this.bridge<string[]>("clipboardFiles").then(paths => {
         if (paths.length) return this.sendPaths(paths);
-        if (text) this.input.setRangeText(text, this.input.selectionStart, this.input.selectionEnd, "end");
+        if (text) {
+          this.input.setRangeText(text, this.input.selectionStart, this.input.selectionEnd, "end");
+          this.input.dispatchEvent(new Event("input"));
+        }
       }).catch(this.error);
     };
     if (wa || platform === "telegram" || platform === "signal") {
@@ -685,10 +715,17 @@ export class NativeChatView {
         void this.send(false);
       }
     };
-    if (platform === "signal") {
-      this.input.addEventListener("input", () => void this.suggestMentions());
-      this.input.addEventListener("blur", () => window.setTimeout(() => this.closeMentions(), 150));
-    }
+    this.get(".sig-at").onclick = () => {
+      this.input.focus();
+      const before = this.input.value.slice(0, this.input.selectionStart);
+      this.input.setRangeText(/\S$/.test(before) ? " @" : "@", this.input.selectionStart, this.input.selectionEnd, "end");
+      this.input.dispatchEvent(new Event("input"));
+    };
+    this.input.addEventListener("input", () => void this.suggestMentions());
+    this.input.addEventListener("blur", () => {
+      const box=this.mentionBox;
+      window.setTimeout(() => { if (box===this.mentionBox) this.closeMentions(); }, 150);
+    });
     this.get(".z-error").onclick = () => (this.get(".z-error").hidden = true);
     void this.start();
   }
@@ -723,6 +760,7 @@ export class NativeChatView {
         });
     });
   }
+  private waRevision = 0;
   private waConnectDeadline = 0;
 
   private async start(link = false) {
@@ -774,7 +812,19 @@ export class NativeChatView {
           } else if (event === "signalHistory") {
             this.syncInfo(data);
           } else if (event === "waProgress") {
-            this.syncInfo("Đã nhận " + data.chats + " hội thoại trong đợt này" + (data.progress ? " · " + data.progress + "%" : ""));
+            if (data.inserted > 0) {
+              this.waRevision++;
+              this.recent.clear();
+            }
+            if ([2, 3, 9].includes(data.kind)) {
+              const result = data.inserted ? "Đã lưu thêm " + data.inserted + " tin." : "Đã nhận lịch sử, không có tin mới trong đợt này.";
+              this.endWaSync(result);
+            } else if (this.waBusy && data.inserted > 0) {
+              this.waAdded += data.inserted;
+              this.syncInfo("Đã lưu thêm " + this.waAdded + " tin. Đang chờ lịch sử 7 ngày…");
+            } else if (!this.waBusy) {
+              this.syncInfo("Đã nhận " + data.chats + " hội thoại · " + data.inserted + " tin mới.");
+            }
           } else if (event === "memoryOnly") {
             this.error(
               "Không mở được khóa cục bộ. Phiên Zalo chỉ được giữ trong bộ nhớ. Bạn sẽ cần quét QR lại sau khi thoát.",
@@ -802,8 +852,12 @@ export class NativeChatView {
             this.typingTimer = window.setTimeout(() => {
               if (this.current === data.id) who.textContent = title;
             }, 6000);
-          } else if (event === "waConnecting" && this.platform === "whatsapp" && !this.ready) {
-            this.get(".z-login p").textContent = data;
+          } else if (event === "waSyncStatus") {
+            this.endWaSync(data);
+          } else if (event === "waConnecting" && this.platform === "whatsapp") {
+            this.waConnectDeadline = 0;
+            if (this.ready) this.endWaSync(data);
+            else this.get(".z-login p").textContent = data;
           } else if (event === "signedOut") {
             if (link) { link = false; continue; }
             this.waConnectDeadline = 0;
@@ -894,6 +948,7 @@ export class NativeChatView {
     this.clearWaHistory();
     this.waResults.clear();
     this.waRequested.clear();
+    if (this.platform === "whatsapp") this.endWaSync("");
     this.syncInfo("");
     this.get<HTMLDialogElement>(".z-logout").close();
     this.get(".z-password").hidden = true;
@@ -925,6 +980,7 @@ export class NativeChatView {
     this.get<HTMLDialogElement>(".z-viewer").close();
     this.get(".z-commands").hidden = this.get(".z-replies").hidden = true;
     this.drafts.clear();
+    this.mentionDrafts.clear(); this.mentions = []; this.memberRequest = undefined; this.closeMentions();
     this.input.value = "";
     this.get(".z-log").replaceChildren();
     this.get(".z-list").replaceChildren();
@@ -964,13 +1020,75 @@ export class NativeChatView {
     info.hidden = !text;
     info.textContent = text;
   }
+  private waBusy = false;
+  private waAdded = 0;
+  private waRun = 0;
+  private waTick = 0;
+  private endWaSync(message: string) {
+    this.waRun++;
+    this.waBusy = false;
+    clearInterval(this.waTick);
+    const button = this.get<HTMLButtonElement>(".wa-sync-chat");
+    button.disabled = false;
+    button.textContent = "Đồng bộ chat";
+    this.syncInfo(message);
+  }
+  private countdownWaSync(ms: number, message: string, done: () => void) {
+    clearInterval(this.waTick);
+    const deadline = Date.now() + ms;
+    const button = this.get<HTMLButtonElement>(".wa-sync-chat");
+    this.syncInfo(message);
+    const tick = () => {
+      const seconds = Math.ceil((deadline - Date.now()) / 1000);
+      if (seconds <= 0) {
+        clearInterval(this.waTick);
+        done();
+      } else {
+        button.textContent = "Đợi " + seconds + "s";
+      }
+    };
+    this.waTick = window.setInterval(tick, 500);
+    tick();
+  }
+  private async startWaSync() {
+    if (!this.ready || this.waBusy) return;
+    this.waBusy = true;
+    this.waAdded = 0;
+    const run = ++this.waRun;
+    const button = this.get<HTMLButtonElement>(".wa-sync-chat");
+    button.disabled = true;
+    const id = this.current;
+    if (id && !id.startsWith("export:") && this.threads.some(t => t.id === id && t.lastTs > 0)) {
+      // Recheck gaps before the newest local message without moving the older-history cursor.
+      void this.call("waHistory", {id, detail:{recent:true}}).catch(e => {
+        if (this.waRun === run) this.error(e);
+      });
+    }
+    const send = async () => {
+      if (run !== this.waRun) return;
+      this.countdownWaSync(45000, "Đang gửi yêu cầu đồng bộ…", () => this.endWaSync("Ứng dụng chưa phản hồi. Hãy thử lại."));
+      try {
+        const {retryMs} = await this.call<{retryMs:number}>("waRecover");
+        if (run !== this.waRun) return;
+        if (retryMs > 0) {
+          this.countdownWaSync(retryMs, "Sẽ tự gửi lại khi hết thời gian chờ.", () => void send());
+        } else {
+          this.countdownWaSync(45000, "Đang chờ điện thoại gửi lịch sử 7 ngày…", () =>
+            this.endWaSync(this.waAdded ? "Đã lưu thêm " + this.waAdded + " tin. Chưa nhận được lịch sử 7 ngày." : "Chưa nhận được lịch sử. Mở WhatsApp trên điện thoại rồi thử lại."));
+        }
+      } catch (e) {
+        if (run === this.waRun) this.endWaSync(String(e));
+      }
+    };
+    await send();
+  }
   private waRequested = new Set<string>();
   private waGroupsBusy = false;
-  private async syncWaGroups() {
+  private async syncWaGroups(quiet = false) {
     if (this.waGroupsBusy || !this.ready) return;
     this.waGroupsBusy = true;
     const generation = this.generation;
-    this.syncInfo("Đang lấy danh sách nhóm…");
+    if (!quiet && !this.waBusy) this.syncInfo("Đang lấy danh sách nhóm…");
     try {
       const count = await this.call<number>("waGroups");
       if (generation !== this.generation) return;
@@ -978,7 +1096,7 @@ export class NativeChatView {
         this.syncInfo(count ? "Đã cập nhật " + count + " nhóm." : "");
       await this.refresh(false);
     } catch {
-      if (generation === this.generation) this.syncInfo("Chưa tải được danh sách nhóm. Bấm ↻ để thử lại.");
+      if (generation === this.generation && !quiet && !this.waBusy) this.syncInfo("Chưa tải được danh sách nhóm. Bấm Đồng bộ chat để thử lại.");
     } finally { this.waGroupsBusy = false; }
   }
   private waToken = "";
@@ -1686,6 +1804,7 @@ export class NativeChatView {
         const button = node("button","",glyph);
         button.onclick = () => {
           this.input.setRangeText(glyph,this.input.selectionStart,this.input.selectionEnd,"end");
+          this.input.dispatchEvent(new Event("input"));
           this.input.focus();
         };
         grid.append(button);
@@ -1779,7 +1898,7 @@ export class NativeChatView {
   private hideChat(id:string){
     if(!id){this.concealed.clear();return}
     this.concealed.add(id);this.threads=this.threads.filter(t=>t.id!==id);
-    this.recent.delete(id);this.drafts.delete(id);this.previews.clear();this.pictures.clear();
+    this.recent.delete(id);this.drafts.delete(id);this.mentionDrafts.delete(id);this.previews.clear();this.pictures.clear();
     if(this.current===id){
       this.historyVersion++;this.current="";this.messages=[];this.input.value="";
       this.photos.disconnect();this.get(".z-log").replaceChildren();this.get("footer").hidden=true;
@@ -1811,7 +1930,7 @@ export class NativeChatView {
     const prevId = this.current;
     this.closeDirectory?.();
     this.extra?.switchChat();
-    this.mentions = [];
+    this.memberRequest = undefined;
     this.closeMentions();
     this.historyVersion++;
     this.hasOlder=false;
@@ -1822,6 +1941,8 @@ export class NativeChatView {
     if (prevId) {
       const prevDraft = this.input.value;
       this.drafts.set(prevId, prevDraft);
+      this.trackMentions(prevDraft);
+      this.mentionDrafts.set(prevId, this.mentions);
       if (this.platform === "telegram" && this.ready) {
         void this.call("tgDraft", { id: prevId, text: prevDraft }).catch(() => {});
       }
@@ -1843,6 +1964,9 @@ export class NativeChatView {
     }
     this.input.value = this.drafts.get(id) || "";
     const t = this.threads.find((t) => t.id === id);
+    this.get(".sig-at").hidden = !t?.group || archived;
+    this.mentions = this.mentionDrafts.get(id) || [];
+    this.mentionText = this.input.value;
     const hadUnread = !!t?.unread;
     if (t) t.unread = 0;
     this.photos.disconnect();
@@ -1961,7 +2085,7 @@ export class NativeChatView {
     }
     const p=node("p","","");
     const links=new Map<string,URL>();
-    const open=(url:URL)=>void this.bridge("openLink",{text:url.href}).catch(this.error);
+    const open=(url:URL)=>void this.openChatLink(url.href).catch(this.error);
     if (this.platform==="zalo" && m.sharedLink) {
       const url=new URL(m.sharedLink);
       const link=document.createElement("a");
@@ -1976,14 +2100,42 @@ export class NativeChatView {
     if (!m.text) return;
     let offset=0;
     // Telegram uses UTF-16 offsets, the same units as String.slice.
-    const ranges=[...(m.links || [])];
+    const ranges: {start:number; length:number; url?:string; id?:string; isMe?:boolean}[] =
+      [...(m.links || []), ...(this.platform === "signal" ? m.signalTags || [] : [])];
     for(const match of m.text.matchAll(/(?:https?:\/\/|www\.|t\.me\/)[^\s<>"']+/gi)){
       const text=match[0].replace(/[.,!?;:，。]+$/,"").replace(/\)$/,s=>match[0].includes("(")?s:"");
       ranges.push({start:match.index!,length:text.length});
     }
-    for(const {start,length,url:target} of ranges.sort((a,b)=>a.start-b.start)){
+    for(const {start,length,url:target,id,isMe} of ranges.sort((a,b)=>a.start-b.start)){
       if(start<offset || length<=0 || start+length>m.text.length) continue;
       const text=m.text.slice(start,start+length);
+      if (id && this.platform === "signal") {
+        const tag=node("button","sig-mention-tag",text);
+        tag.type="button";
+        tag.title=isMe ? "Bạn" : "Nhắc lại " + text;
+        tag.onclick=() => {
+          const {dialog,content}=this.telegramDialog(text);
+          content.append(node("p","",isMe ? "Bạn" : id.slice(0,8)));
+          const chat=this.current;
+          if (!isMe && this.threads.some(t=>t.id===chat && t.group)) {
+            const again=node("button","","Nhắc lại");
+            again.onclick=async () => {
+              again.disabled=true;
+              try {
+                const who=(await this.groupMembers(chat)).find(x=>x.id===id);
+                if (!dialog.open || chat!==this.current) return;
+                if (!who) { again.textContent="Đã rời nhóm"; return; }
+                dialog.close();
+                this.insertMention(who,this.input.value.length,this.input.value.length);
+              } catch (e) { again.disabled=false; this.error(e); }
+            };
+            content.append(again);
+          }
+        };
+        p.append(m.text.slice(offset,start),tag);
+        offset=start+length;
+        continue;
+      }
       const raw=target || text;
       let url:URL;
       try { url=new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw)?raw:"https://"+raw); } catch { continue; }
@@ -2157,7 +2309,7 @@ export class NativeChatView {
         const preview = node("button","tg-link-preview","");
         preview.append(node("strong","",m.web.title || m.web.site || m.web.url));
         if (m.web.description) preview.append(node("span","",m.web.description.slice(0,180)));
-        preview.onclick = () => void this.bridge("openLink",{text:m.web!.url}).catch(e => this.error(e));
+        preview.onclick = () => void this.openChatLink(m.web!.url).catch(this.error);
         bubble.append(preview);
       }
       if ((this.platform === "telegram" || this.platform === "signal" || this.platform === "whatsapp") && Array.isArray(m.reactions) && m.reactions.length) {
@@ -2999,6 +3151,7 @@ export class NativeChatView {
             kick.disabled = true;
             try {
               await this.call("signalGroupRemove", { id: active.id, detail: { member: m.id } });
+            this.memberRequest = undefined;
               row.remove();
               status.textContent = "Đã xóa " + m.name;
             } catch (e) { status.textContent = String(e); kick.disabled = false; }
@@ -3023,6 +3176,7 @@ export class NativeChatView {
           addBtn.disabled = true;
           try {
             await this.call("signalGroupAdd", { id: active.id, detail: { members: [sel.value] } });
+            this.memberRequest = undefined;
             status.textContent = "Đã thêm thành viên.";
             dialog.close();
             void this.refresh(false);
@@ -4279,6 +4433,83 @@ export class NativeChatView {
     name.focus();
   }
 
+  private async openChatLink(href: string) {
+    const target = this.platform === "telegram" && telegramChatTarget(new URL(href));
+    if (!target) return this.bridge("openLink", {text:href});
+    const {dialog,content} = this.telegramDialog("Nhóm hoặc kênh Telegram");
+    const status = node("p","","Đang tìm trên Telegram…");
+    const external = node("button","","Mở bên ngoài");
+    external.onclick = () => {
+      void this.bridge("openLink",{text:href}).then(() => dialog.close()).catch(e => status.textContent = String(e));
+    };
+    content.append(status,external);
+    try {
+      const card = await this.call<TelegramLinkCard>("tgResolveLink",{text:target});
+      if (!dialog.open) return;
+      if (card.direct) {
+        dialog.close();
+        return this.bridge("openLink",{text:href});
+      }
+      if (card.joined) return await this.openTelegramMember(card,dialog,status);
+      content.querySelector("h3")!.textContent = card.title || "Nhóm hoặc kênh Telegram";
+      status.textContent = (card.count != null ? card.count.toLocaleString("vi-VN")+" thành viên · " : "") +
+        (target.includes("/+") || target.includes("/joinchat/") ? "Liên kết mời riêng" : target);
+      if (card.paid) {
+        status.textContent += " · Mở Telegram để xem điều kiện đăng ký.";
+        return;
+      }
+      const join = node("button","tg-confirm-join",card.approval ? "Gửi yêu cầu tham gia" : "Tham gia");
+      content.insertBefore(join,external);
+      join.onclick = () => void this.joinTelegramTarget(target,dialog,status,join,card.id);
+    } catch(e) {
+      if (dialog.open) status.textContent = "Không thể mở nhóm. " + String(e);
+    }
+  }
+
+  private async openTelegramMember(card: TelegramLinkCard, dialog: HTMLDialogElement, status: HTMLElement) {
+    if (!dialog.open) return;
+    if (card.pending) {
+      status.textContent = "Đã gửi yêu cầu. Đang chờ quản trị viên duyệt.";
+      return;
+    }
+    if (!card.id) {
+      status.textContent = "Đã tham gia. Đang cập nhật danh sách hội thoại.";
+      await this.refresh(true);
+      return;
+    }
+    if (!this.threads.some(t => t.id === card.id)) {
+      status.textContent = "Đang tải hội thoại…";
+      const rows = await this.call<Thread[]>("list",{detail:true});
+      if (!dialog.open) return;
+      this.telegramPage(rows);
+      // The worker returns the first page, then emits further pages asynchronously.
+      const deadline = Date.now()+15000;
+      while (dialog.open && Date.now()<deadline && !this.threads.some(t => t.id === card.id))
+        await new Promise(resolve => setTimeout(resolve,100));
+    }
+    if (!dialog.open) return;
+    if (!this.threads.some(t => t.id === card.id)) {
+      status.textContent = "Chưa tải được hội thoại. Hãy mở lại liên kết sau khi Telegram đồng bộ.";
+      return;
+    }
+    dialog.close();
+    this.open(card.id);
+  }
+
+  private async joinTelegramTarget(text:string, dialog:HTMLDialogElement, status:HTMLElement,
+                                   button:HTMLButtonElement, expected?:string) {
+    button.disabled = true;
+    status.textContent = "Đang tham gia…";
+    try {
+      const result = await this.call<TelegramLinkCard>("tgJoin",{text,detail:{expected}});
+      button.hidden = true;
+      await this.openTelegramMember(result,dialog,status);
+    } catch(e) {
+      if (dialog.open) status.textContent = String(e);
+      button.disabled = false;
+    }
+  }
+
   private telegramJoin() {
     const {dialog,content} = this.telegramDialog("Tham gia nhóm hoặc kênh");
     const form = node("form","","");
@@ -4286,17 +4517,12 @@ export class NativeChatView {
     input.placeholder = "https://t.me/… hoặc @tên";
     input.required = true;
     const submit = node("button","","Tham gia");
+    const status = node("p","","");
     form.append(input,submit);
-    content.append(form);
-    form.onsubmit = async event => {
+    content.append(form,status);
+    form.onsubmit = event => {
       event.preventDefault();
-      submit.disabled = true;
-      try {
-        await this.call("tgJoin",{text:input.value});
-        dialog.close();
-        await this.refresh(true);
-      } catch(e) { this.error(e); }
-      finally { submit.disabled = false; }
+      if (!submit.disabled) void this.joinTelegramTarget(input.value,dialog,status,submit);
     };
     input.focus();
   }
@@ -4570,87 +4796,180 @@ export class NativeChatView {
     this.head("Chọn cuộc trò chuyện");
   }
 
-  /** Pending bubbles of the open chat; drops those whose real message has arrived. */
-  private mentions: {id: string; name: string}[] = [];
-  private mentionMembers = new Map<string, {id: string; name: string}[]>();
+  private mentions: ChatTag[] = [];
+  private mentionText = "";
+  private mentionDrafts = new Map<string, ChatTag[]>();
+  private memberRequest?: {id:string; promise:Promise<Person[]>};
   private mentionBox?: HTMLElement;
   private mentionIndex = 0;
   private mentionPick?: (i: number) => void;
+
+  private groupMembers(id:string) {
+    if (this.memberRequest?.id === id) return this.memberRequest.promise;
+    const promise:Promise<Person[]> = this.extra ? this.extra.mentionMembers(id)
+      : this.platform==="telegram" ? this.call<Person[]>("tgInfo",{id,detail:{mentions:true}})
+          .then(list=>list.map(m=>({...m,name:m.name.trim() || m.username || m.id})))
+      : this.call<{members:(Person & {isMe:boolean;displayId?:string})[]}>(
+          this.platform==="whatsapp" ? "waGroupInfo" : "signalGroupMembers",{id})
+        .then(info=>info.members.filter(m=>!m.isMe).map(m=>({
+          id:m.id, name:m.name.trim() || m.id.slice(0,8), phone:m.displayId?.split("@")[0],
+        })));
+    this.memberRequest = {id,promise};
+    const invalidate = () => { if (this.memberRequest?.promise === promise) this.memberRequest = undefined; };
+    void promise.then(list=>{ if (!list.length) invalidate(); },invalidate);
+    return promise;
+  }
+
+  // Keep tags outside the edited span. All textarea offsets are UTF-16.
+  private trackMentions(text:string) {
+    const old=this.mentionText;
+    if (old===text) return;
+    this.mentionText=text;
+    if (!this.mentions.length) return;
+    let left=0, end=old.length;
+    const delta=text.length-old.length;
+    // The caret disambiguates deleting the first of two identical labels.
+    const caret=this.input.selectionStart;
+    if (text===this.input.value && caret>=Math.max(0,delta) &&
+        old.slice(caret-delta)===text.slice(caret) &&
+        old.slice(0,Math.min(caret,caret-delta))===text.slice(0,Math.min(caret,caret-delta))) {
+      left=Math.min(caret,caret-delta);
+      end=caret-delta;
+    } else {
+      const intact=delta>0 ? text.indexOf(old) : -1;
+      if (intact>=0 && intact===text.lastIndexOf(old)) {
+        this.mentions=this.mentions.map(tag=>({...tag,start:tag.start+intact}));
+        return;
+      }
+      while (left<Math.min(old.length,text.length) && old[left]===text[left]) left++;
+      while (end>left && end+delta>left && old[end-1]===text[end+delta-1]) end--;
+    }
+    this.mentions=this.mentions.flatMap(tag=>{
+      if (tag.start+1+tag.name.length<=left) return [tag];
+      if (tag.start>=end) return [{...tag,start:tag.start+delta}];
+      return [];
+    });
+  }
+
+  private insertMention(who:Person, start:number, end:number) {
+    this.closeMentions();
+    this.trackMentions(this.input.value);
+    if (this.platform==="signal" && this.mentions.length>=50) return this.error("Tối đa 50 tag mỗi tin.");
+    const space=start && /\S/.test(this.input.value[start-1]) ? " " : "";
+    this.input.setRangeText(space+"@"+who.name+" ",start,end,"end");
+    this.trackMentions(this.input.value);
+    this.mentions.push({id:who.id,name:who.name,start:start+space.length});
+    this.input.focus();
+    this.input.dispatchEvent(new Event("input"));
+  }
 
   private closeMentions() {
     this.mentionBox?.remove();
     this.mentionBox = undefined;
     this.mentionPick = undefined;
   }
-  /** Arrow keys, Enter/Tab and Esc while the member list is open. */
   private mentionKey(e: KeyboardEvent) {
     const items = this.mentionBox!.querySelectorAll<HTMLButtonElement>("button");
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    if (e.isComposing) return false;
+    if (e.key === "Escape") this.closeMentions();
+    else if (!items.length) {
+      if (e.key !== "Enter" || !this.mentionBox!.hasAttribute("aria-busy")) return false;
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       this.mentionIndex = (this.mentionIndex + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
       items.forEach((b, i) => b.classList.toggle("on", i === this.mentionIndex));
-    } else if ((e.key === "Enter" || e.key === "Tab") && !e.isComposing) {
+      items[this.mentionIndex].scrollIntoView({block:"nearest"});
+    } else if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
       this.mentionPick?.(this.mentionIndex);
-    } else if (e.key === "Escape") {
-      this.closeMentions();
     } else return false;
     e.preventDefault();
     return true;
   }
-  /** Signal group: typing "@" lists members to tag. */
+
   private async suggestMentions() {
-    const t = this.threads.find(x => x.id === this.current);
-    const before = this.input.value.slice(0, this.input.selectionStart);
-    const match = /(?:^|\s)@([^\s@]{0,30})$/.exec(before);
-    if (!t?.group || !match) return this.closeMentions();
-    const id = t.id;
-    let members = this.mentionMembers.get(id);
-    if (!members) {
-      const info = await this.call<{members: {id: string; name: string; isMe: boolean}[]}>("signalGroupMembers", { id }).catch(() => null);
-      members = (info?.members || []).filter(x => !x.isMe).map(x => ({ id: x.id, name: x.name }));
-      this.mentionMembers.set(id, members);
-      if (this.current !== id) return;
+    this.closeMentions();
+    this.trackMentions(this.input.value);
+    const id=this.current, end=this.input.selectionStart;
+    const match=/(?:^|\s)@([^\s@]*)$/.exec(this.input.value.slice(0,end));
+    if (!match || id.startsWith("export:") || !this.threads.some(t=>t.id===id && t.group)) return;
+    const at=end-match[1].length-1;
+    const box=node("div","sig-mentions","Đang tải thành viên…");
+    this.mentionBox=box;
+    this.get(".z-cbox").append(box);
+    box.setAttribute("aria-busy","true");
+    let members:Person[];
+    try { members=await this.groupMembers(id); }
+    catch { box.textContent="Không tải được thành viên. Gõ lại @ để thử lại."; return; }
+    finally { box.removeAttribute("aria-busy"); }
+    if (box!==this.mentionBox || id!==this.current) return;
+    const fold=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/g,"d");
+    const query=fold(match[1]);
+    let list=members.filter(x=>fold(x.name).includes(query) || x.id.startsWith(query) || x.username?.toLowerCase().includes(query) || x.phone?.includes(query));
+    if (!list.length && this.platform==="telegram" && members.length>=199 && query) {
+      box.setAttribute("aria-busy","true");
+      try {
+        await new Promise(resolve=>setTimeout(resolve,300));
+        if (box!==this.mentionBox || id!==this.current) return;
+        list=await this.call<Person[]>("tgInfo",{id,detail:{mentions:true,query:match[1]}});
+        if (box!==this.mentionBox || id!==this.current) return;
+        list=list.filter(x=>fold(x.name).includes(query) || x.username?.toLowerCase().includes(query))
+          .map(x=>({...x,name:x.name.trim() || x.username || x.id}));
+      } catch { box.textContent="Không tìm được thành viên trên Telegram."; return; }
+      finally { box.removeAttribute("aria-busy"); }
     }
-    const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").toLowerCase();
-    const query = fold(match[1]);
-    const list = members.filter(x => fold(x.name).includes(query)).slice(0, 8);
-    if (!list.length) return this.closeMentions();
-    const at = before.length - match[1].length - 1;
-    const box = node("div", "sig-mentions", "");
-    box.setAttribute("role", "listbox");
-    this.mentionIndex = 0;
-    list.forEach((who, i) => {
-      const b = node("button", i === 0 ? "on" : "", "");
-      b.type = "button";
-      b.setAttribute("role", "option");
-      b.append(node("i", "message-portrait " + this.tint(who.name), Array.from(who.name)[0]?.toUpperCase() || "?"), node("span", "", who.name));
-      b.onpointerdown = e => { e.preventDefault(); this.mentionPick?.(i); };
+    if (!list.length) { box.textContent="Không tìm thấy thành viên"; return; }
+    box.replaceChildren();
+    box.setAttribute("role","listbox");
+    this.mentionIndex=0;
+    this.mentionPick=i=>{
+      if (this.input.selectionStart!==end || this.current!==id) return this.closeMentions();
+      this.insertMention(list[i],at,end);
+    };
+    const names=new Set<string>(), duplicates=new Set<string>();
+    for (const {name} of list) { if (names.has(name)) duplicates.add(name); names.add(name); }
+    list.forEach((who,i)=>{
+      const b=node("button",i===0?"on":"","");
+      b.type="button";
+      b.setAttribute("role","option");
+      b.append(node("i","message-portrait "+this.tint(who.name),Array.from(who.name)[0]?.toUpperCase() || "?"),node("span","",who.name));
+      if (duplicates.has(who.name)) b.append(node("small","",who.username || who.phone || who.id.slice(0,8)));
+      b.onpointerdown=e=>e.preventDefault();
+      b.onclick=()=>this.mentionPick?.(i);
       box.append(b);
     });
-    this.closeMentions();
-    this.mentionPick = (i: number) => {
-      const who = list[i];
-      this.input.setRangeText("@" + who.name + " ", at, this.input.selectionStart, "end");
-      if (!this.mentions.some(m => m.id === who.id)) this.mentions.push(who);
-      this.closeMentions();
-      this.input.focus();
-    };
-    this.mentionBox = box;
-    this.get(".z-cbox").append(box);
   }
-  /** Turn tracked "@Name" tokens into Signal placeholders with UTF-16 offsets. */
-  private encodeMentions(text: string) {
-    const tags = [...this.mentions].sort((a, b) => b.name.length - a.name.length);
-    const mentions: {start: number; aci: string}[] = [];
-    let body = "";
-    for (let i = 0; i < text.length;) {
-      const tag = text[i] === "@" ? tags.find(t => text.startsWith("@" + t.name, i)) : undefined;
-      if (tag) {
-        mentions.push({ start: body.length, aci: tag.id });
-        body += "\uFFFC";
-        i += tag.name.length + 1;
-      } else body += text[i++];
+  private chatPayload(text:string) {
+    const tags=[...this.mentions].filter(t=>text.startsWith("@"+t.name,t.start)).sort((a,b)=>a.start-b.start);
+    if (!tags.length) return {text,detail:{}};
+    if (this.platform==="zalo") {
+      const trim=text.length-text.trimStart().length;
+      const mentions=tags.map(t=>({uid:t.id,pos:t.start-trim,len:t.name.length+1,type:t.id==="-1"?1:0}));
+      return {text,detail:{mentions}};
     }
-    return { body, mentions };
+    if (this.platform==="telegram") {
+      const mentions=tags.map(t=>({id:t.id,start:t.start,length:t.name.length+1}));
+      return {text,detail:{mentions}};
+    }
+    if (this.platform==="whatsapp") {
+      for (const t of tags.slice().reverse()) {
+        text=text.slice(0,t.start)+"@"+t.id.split("@")[0]+text.slice(t.start+t.name.length+1);
+      }
+      return {text,detail:{mentions:tags.map(t=>t.id)}};
+    }
+    return {text,detail:{}};
+  }
+
+  private encodeMentions(text:string) {
+    this.trackMentions(text);
+    const mentions:{start:number;aci:string}[]=[];
+    let body="", offset=0;
+    for (const tag of [...this.mentions].sort((a,b)=>a.start-b.start)) {
+      if (tag.start<offset || !text.startsWith("@"+tag.name,tag.start)) continue;
+      body+=text.slice(offset,tag.start);
+      mentions.push({start:body.length,aci:tag.id});
+      body+="\uFFFC";
+      offset=tag.start+1+tag.name.length;
+    }
+    return {body:body+text.slice(offset),mentions};
   }
   /** Pending bubbles of the open chat; drops those whose real message has arrived. */
   private pendingBubbles() {
@@ -4794,37 +5113,56 @@ export class NativeChatView {
       this.get<HTMLButtonElement>(".tg-send-album").disabled = true;
       this.get(".tg-cancel").hidden = false;
     }
-    if (!file) { this.pauseTyping(); this.input.value = ""; }
-    if (!file && this.platform === "signal") {
+    if (!file) {
+      this.trackMentions(text);
       const tagged = this.mentions;
-      const { body, mentions } = this.encodeMentions(text);
+      const payload = this.chatPayload(text);
+      const signal = this.platform==="signal" ? this.encodeMentions(text) : undefined;
+      this.pauseTyping();
+      this.input.value = "";
+      this.closeMentions();
+      this.mentionText = "";
       this.mentions = [];
       try {
-        await this.signalSend(id, text, body, mentions.length ? {...detail, mentions} : detail ?? {});
+        if (signal) {
+          await this.signalSend(id,text,signal.body,{...detail,mentions:signal.mentions});
+        } else {
+          await this.call("send",{id,text:payload.text,detail:{...detail,...payload.detail}});
+          if (this.current===id) this.extra?.sent();
+          void this.refresh(false);
+        }
         if (replyTarget && replyTarget === this.replyTarget) this.setReply();
       } catch (e) {
         if (this.ready) {
-          if (id === this.current) { this.input.value = text + this.input.value; this.mentions = tagged; }
-          else this.drafts.set(id, text + (this.drafts.get(id) || ""));
+          const restore = (rest:ChatTag[]) => tagged.concat(rest.map(t=>({...t,start:t.start+text.length})));
+          if (id === this.current) {
+            this.trackMentions(this.input.value);
+            this.mentionText = this.input.value = text + this.input.value;
+            this.mentions = restore(this.mentions);
+          } else {
+            this.drafts.set(id, text + (this.drafts.get(id) || ""));
+            this.mentionDrafts.set(id,restore(this.mentionDrafts.get(id) || []));
+          }
         }
         this.error(e);
       }
       return;
     }
     try {
-      if(file&&this.extra)await this.call("zTools",{id,detail:{action:"files"}});
-      else if (file && this.platform === "signal") await this.signalFile(id, detail ?? {}, text);
-      else await this.call(file ? "file" : "send", { id, text,detail });
+      if(this.extra)await this.call("zTools",{id,detail:{action:"files"}});
+      else if (this.platform === "signal") {
+        const {body,mentions}=this.encodeMentions(text);
+        await this.signalFile(id,{...detail,mentions},body);
+      }
+      else await this.call("file", { id, text,detail });
       // Signal sends the composer text as the attachment caption.
-      if (file && this.platform === "signal" && text.trim() && this.current === id && this.input.value === text) this.input.value = "";
-      if(!file && this.current===id)this.extra?.sent();
-      if (replyTarget && replyTarget === this.replyTarget) this.setReply();
+      if (file && this.platform === "signal" && text.trim() && this.current === id && this.input.value === text) {
+        this.input.value = "";
+        this.trackMentions("");
+        this.closeMentions();
+      }
       void this.refresh(false);
     } catch (e) {
-      if (!file && this.ready) {
-        if (id === this.current) this.input.value = text + this.input.value;
-        else this.drafts.set(id, text + (this.drafts.get(id) || ""));
-      }
       if (String(e) !== "Error: Đã hủy chọn tệp") this.error(e);
     } finally {
       if (file && this.platform === "signal") this.syncInfo("");

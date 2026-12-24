@@ -38,7 +38,6 @@ export class ZaloTools{
  private recent=el('div','','zt-recent');
  private reply?:Message;
  private fmt=new Set<string>();
- private tags=new Map<string,string>();
  private labels:Record<string,string>={};
  private filter='';
  private progress?:HTMLElement;
@@ -88,7 +87,7 @@ export class ZaloTools{
  const file=$('.z-file');
  $('.z-row').prepend(file);
  file.title='Chọn nhiều tệp · Tệp và video 1 GiB/tệp · Ảnh 10 MiB';
- $('.z-tools').append(this.btn('Sticker',()=>this.picker('stickers')),this.btn('GIF',()=>this.picker('gifs')),this.btn('Aa',()=>this.format()),this.btn('@',()=>this.members(true)),this.btn('Tìm mọi tin',()=>this.search('')));
+ $('.z-tools').append(this.btn('Sticker',()=>this.picker('stickers')),this.btn('GIF',()=>this.picker('gifs')),this.btn('Aa',()=>this.format()),this.btn('Tìm mọi tin',()=>this.search('')));
  h.input.addEventListener('paste',e=>{
  const f=Array.from(e.clipboardData?.files||[]).find(f=>f.type.startsWith('image/'));if(!f||!this.id)return;e.preventDefault();
  if(f.size>10*1024*1024)return h.error('Ảnh vượt 10 MB');
@@ -144,7 +143,7 @@ export class ZaloTools{
  switchChat(active=true){this.close();this.menu.hidden=true;this.head.hidden=!active;this.recent.hidden=true;this.selected.clear();this.lastSelectedKey='';this.clearDraft()}
  snapshot(){this.recent.hidden=false;this.recent.replaceChildren(this.btn('↓ Trở về tin mới nhất',()=>this.h.open(this.id)))}
  get browsing(){return !this.recent.hidden}
- private clearDraft(){this.reply=undefined;this.tags.clear();this.fmt.clear();this.showDraft()}
+ private clearDraft(){this.reply=undefined;this.fmt.clear();this.showDraft()}
  private clearSelection(){this.selected.clear();this.lastSelectedKey='';this.syncSelectedUI();this.showDraft()}
  private syncSelectedUI(){
   this.layout.querySelectorAll<HTMLElement>('.z-bubble[data-zkey]').forEach(el=>{
@@ -179,10 +178,9 @@ export class ZaloTools{
   this.lastSelectedKey=key;this.syncSelectedUI();this.showDraft();
  }
  private showDraft(){
- this.bar.replaceChildren();this.bar.hidden=!(this.reply||this.fmt.size||this.selected.size||this.tags.size);
+ this.bar.replaceChildren();this.bar.hidden=!(this.reply||this.fmt.size||this.selected.size);
  if(this.reply)this.bar.append(el('span','↩ '+(this.reply.text||this.reply.msg_type)));
  if(this.fmt.size)this.bar.append(el('strong','Aa · '+[...this.fmt].join(' ')));
- if(this.tags.size)this.bar.append(el('small',[...this.tags.keys()].join(' ')));
  if(this.selected.size){
   this.bar.append(this.btn('Chuyển tiếp ('+this.selected.size+')',()=>this.forward([...this.selected.values()])));
   const id=this.id;
@@ -197,11 +195,9 @@ export class ZaloTools{
  sendData(text:string){
  const offset=text.length-text.trimStart().length;text=text.trim();const m=this.reply;
  const quote=m?{mine:m.from==='me',ownerId:m.senderUid,fromUid:m.senderUid,owner:m.sender,fromD:m.sender,msgId:m.msgId,globalMsgId:m.msgId,cliMsgId:m.cliMsgId,cliMsgType:m.msg_type,msg:m.text,ts:m.ts}:undefined;
- const mentions:Data[]=[];
- for(const [name,uid] of this.tags){let pos=text.indexOf(name);while(pos>=0){if(!mentions.some(m=>pos<m.pos+m.len&&pos+name.length>m.pos))mentions.push({uid,pos,len:name.length,type:uid==='-1'?1:0});pos=text.indexOf(name,pos+name.length)}}
  const input=this.h.input,start=Math.max(0,input.selectionStart-offset),end=Math.min(input.selectionEnd-offset,text.length);
  const styles=[...this.fmt].map(st=>({st,start:end>start?start:0,len:end>start?end-start:text.length}));
- return {quote,mentions:mentions.sort((a,b)=>a.pos-b.pos),styles}
+ return {quote,styles}
  }
  sent(){this.clearDraft()}
  private format(){
@@ -511,14 +507,19 @@ export class ZaloTools{
  for(const x of rows){const row=el('div');row.append(el('p',nameOf(x)+' · '+(x.msg||'')));for(const [a,n] of [['accept','Đồng ý'],['reject','Từ chối']])row.append(this.btn(n,async()=>{await this.api(a,{uid:uidOf(x)});row.remove()}));p.append(row)}
  }
  private rename(){const p=this.page('Đổi tên nhóm'),q=field('Tên nhóm mới');q.value=this.thread?.name||'';p.append(q,this.btn('Lưu',async()=>{if(!q.value.trim())return;await this.api('rename',{text:q.value});if(!p.isConnected)return;this.close();await this.h.refresh(true)}))}
- private async members(tag=false){
+ async mentionMembers(id:string){
+ const v=await this.api('group',{},id);
+ const members=(v.members||[]).map((m:Data)=>({id:uidOf(m),name:nameOf(m).trim()||uidOf(m)})).filter((m:{id:string})=>m.id);
+ if(members.length)members.push({id:'-1',name:'all'});
+ return members;
+ }
+ private async members(){
  if(!this.thread?.group)throw Error('Chỉ nhắc tên được trong nhóm');
- const p=this.page(tag?'Nhắc thành viên':'Thành viên'),q=field('Tìm thành viên'),list=el('div'),id=this.id;
- const mention=(label:string,uid:string)=>{this.tags.set('@'+label,uid);this.insert('@'+label+' ');this.showDraft();this.close()};
- if(tag)p.append(this.btn('@all',()=>mention('all','-1')));p.append(q,list);const v=await this.api('group');
+ const p=this.page('Thành viên'),q=field('Tìm thành viên'),list=el('div'),id=this.id;
+ p.append(q,list);const v=await this.api('group');
  for(const m of v.members||[]){const uid=uidOf(m),label=nameOf(m);if(!uid)continue;
- const row=el('div');row.append(this.btn(tag?'@'+label:label,()=>tag?mention(label,uid):this.h.open(uid,label)));
- if(!tag)row.append(this.btn('Mời ra',()=>this.ask('Mời '+label+' ra khỏi nhóm?',()=>this.act('remove',{items:[uid]},id)),'danger'));list.append(row)}
+ const row=el('div');row.append(this.btn(label,()=>this.h.open(uid,label)));
+ row.append(this.btn('Mời ra',()=>this.ask('Mời '+label+' ra khỏi nhóm?',()=>this.act('remove',{items:[uid]},id)),'danger'));list.append(row)}
  q.oninput=()=>list.querySelectorAll('div').forEach(b=>b.hidden=!b.textContent?.toLowerCase().includes(q.value.toLowerCase()))
  }
  private async polls(){

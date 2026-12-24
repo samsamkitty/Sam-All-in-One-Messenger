@@ -633,6 +633,22 @@ fn message_row(m: &Message, read_max: i32) -> Value {
     json!({"mid":format!("{:010}",m.id()),"from":if m.outgoing(){"me"}else{"peer"},"sender":m.sender().and_then(|p|p.name()).unwrap_or_default(),"ts":m.date().as_millisecond(),"markup":markup(m.reply_markup()),"links":links,"notice":notice,"file":file,"tg":tg,"tgPoll":tg_poll,"text":text,"msg_type":"text","web":web,"reactions":reactions,"album":m.grouped_id().map(|id|id.to_string()),"replyMid":m.reply_to_message_id().map(|id|format!("{id:010}")),"pinned":m.pinned(),"seen":m.outgoing() && m.id()<=read_max})
 }
 
+fn mention_entities(text: &str, tags: &Value) -> Result<Vec<tl::enums::MessageEntity>> {
+    let mut entities = Vec::new();
+    let units = text.encode_utf16().collect::<Vec<_>>();
+    for tag in tags.as_array().into_iter().flatten() {
+        let user_id = tag["id"].as_str().context("Thiếu ID Telegram")?.parse::<i64>()?;
+        let start = tag["start"].as_u64().context("Thiếu vị trí tag")? as usize;
+        let len = tag["length"].as_u64().context("Thiếu độ dài tag")? as usize;
+        ensure!(user_id > 0 && units.get(start) == Some(&64) && len > 1 && len <= units.len()-start,
+            "Tag Telegram không hợp lệ");
+        entities.push(tl::types::MessageEntityMentionName {
+            offset: start as i32, length: len as i32, user_id,
+        }.into());
+    }
+    Ok(entities)
+}
+
 fn message_id(q: &Value) -> Result<i32> {
     let id = q["detail"]["mid"].as_str().context("mid")?.parse()?;
     ensure!(id > 0);
@@ -836,11 +852,22 @@ async fn request(c: &Client, d: &Dialog, q: &Value) -> Result<Value> {
             let mut members = Vec::new();
             if !matches!(d.peer(), Peer::User(_)) {
                 let mut iter = c.iter_participants(peer);
-                for _ in 0..30 {
+                let tags = q["detail"]["mentions"] == true;
+                if let Some(query) = q["detail"]["query"].as_str().filter(|v| tags && !v.is_empty()) {
+                    iter = iter.filter(tl::types::ChannelParticipantsSearch { q: query.to_string() }.into());
+                }
+                for _ in 0..if tags { 200 } else { 30 } {
                     let Some(member) = iter.next().await? else {
                         break;
                     };
-                    members.push(member.user.full_name());
+                    let user = member.user;
+                    if tags {
+                        if user.is_self() { continue; }
+                        members.push(json!({"id":user.id().bare_id_unchecked().to_string(),
+                            "name":user.full_name(),"username":user.username()}));
+                    } else {
+                        members.push(json!(user.full_name()));
+                    }
                 }
             }
             return Ok(json!(members));
@@ -1028,8 +1055,10 @@ async fn request(c: &Client, d: &Dialog, q: &Value) -> Result<Value> {
             let seconds = q["detail"]["schedule"]
                 .as_u64()
                 .filter(|value| *value <= i32::MAX as u64);
+            let text = q["text"].as_str().context("text")?;
             let message = InputMessage::new()
-                .text(q["text"].as_str().context("text")?)
+                .text(text)
+                .fmt_entities(mention_entities(text, &q["detail"]["mentions"])?)
                 .reply_to(message_id(q).ok())
                 .silent(q["detail"]["silent"] == true)
                 .schedule_date(
@@ -1046,54 +1075,87 @@ async fn request(c: &Client, d: &Dialog, q: &Value) -> Result<Value> {
     }
     Ok(Value::Null)
 }
-async fn join_chat(client: &Client, q: &Value) -> Result<()> {
-    let input = q["text"]
-        .as_str()
-        .context("Thiếu liên kết Telegram")?
-        .trim();
-    let mut name = input.trim_start_matches('@').to_owned();
-    if let Ok(url) = url::Url::parse(input) {
+enum TelegramTarget {
+    Public(String),
+    Invite(String),
+}
+
+fn telegram_target(input: &str) -> Result<TelegramTarget> {
+    let input = input.trim();
+    let name = if let Ok(url) = url::Url::parse(input) {
         ensure!(
-            url.scheme() == "https" && matches!(url.host_str(), Some("t.me" | "telegram.me")),
+            url.scheme() == "https" && matches!(url.host_str(), Some("t.me" | "telegram.me"))
+                && url.username().is_empty() && url.password().is_none() && url.port().is_none(),
             "Liên kết Telegram không hợp lệ."
         );
-        name = url.path().trim_matches('/').to_owned();
-    }
-    if let Some(hash) = name
-        .strip_prefix('+')
-        .or_else(|| name.strip_prefix("joinchat/"))
-    {
-        ensure!(
-            !hash.is_empty()
-                && hash.len() <= 128
-                && hash
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
-        );
-        client
-            .invoke(&tl::functions::messages::ImportChatInvite {
-                hash: hash.to_owned(),
-            })
-            .await?;
+        url.path().trim_matches('/').to_owned()
     } else {
-        ensure!(
-            !name.is_empty()
-                && name.len() <= 64
-                && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
-            "Tên nhóm hoặc kênh không hợp lệ."
-        );
-        let peer = client
-            .resolve_username(&name)
-            .await?
-            .context("Không tìm thấy nhóm hoặc kênh.")?;
-        let peer = peer
-            .to_ref()
-            .await
-            .map_err(|err| anyhow::anyhow!(err))?
-            .context("Không tìm thấy nhóm hoặc kênh.")?;
-        client.join_chat(peer).await?;
+        input.trim_start_matches('@').to_owned()
+    };
+    if let Some(hash) = name.strip_prefix('+').or_else(|| name.strip_prefix("joinchat/")) {
+        ensure!(!hash.is_empty() && hash.len() <= 128 &&
+            hash.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')),
+            "Mã mời Telegram không hợp lệ.");
+        Ok(TelegramTarget::Invite(hash.to_owned()))
+    } else {
+        ensure!(!name.is_empty() && name.len() <= 64 &&
+            name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'),
+            "Tên nhóm hoặc kênh không hợp lệ.");
+        Ok(TelegramTarget::Public(name))
     }
-    Ok(())
+}
+
+fn telegram_peer_card(peer: &Peer, joined: bool) -> Value {
+    json!({"id":peer.id().to_string(),"title":peer.name().unwrap_or_default(),
+        "joined":joined,"direct":matches!(peer,Peer::User(_))})
+}
+
+async fn inspect_invite(client: &Client, hash: &str) -> Result<Value> {
+    use tl::enums::ChatInvite;
+    Ok(match client.invoke(&tl::functions::messages::CheckChatInvite { hash: hash.to_owned() }).await? {
+        ChatInvite::Already(v) => telegram_peer_card(&Peer::from_raw(client, v.chat), true),
+        ChatInvite::Peek(v) => telegram_peer_card(&Peer::from_raw(client, v.chat), false),
+        ChatInvite::Invite(v) => json!({"title":v.title,"count":v.participants_count,
+            "joined":false,"approval":v.request_needed,"paid":v.subscription_pricing.is_some()}),
+    })
+}
+
+async fn telegram_link(client: &Client, q: &Value) -> Result<Value> {
+    let preview = q["op"] == "tgResolveLink";
+    match telegram_target(q["text"].as_str().context("Thiếu liên kết Telegram")?)? {
+        TelegramTarget::Invite(hash) => {
+            let card = inspect_invite(client, &hash).await?;
+            if preview || card["joined"] == true { return Ok(card); }
+            ensure!(card["paid"] != true, "Hãy mở Telegram để xem điều kiện đăng ký.");
+            let result = client.invoke(&tl::functions::messages::ImportChatInvite {hash:hash.clone()}).await?;
+            ensure!(matches!(result, tl::enums::messages::ChatInviteJoinResult::Ok(_)),
+                "Liên kết này cần mở trong Telegram.");
+            let joined = inspect_invite(client, &hash).await?;
+            ensure!(joined["joined"] == true, "Telegram chưa xác nhận tư cách thành viên. Hãy kiểm tra lại sau.");
+            Ok(joined)
+        }
+        TelegramTarget::Public(name) => {
+            let peer = public_peer(client, &name).await?;
+            let joined = match &peer {
+                Peer::Channel(c) => !c.raw.left,
+                Peer::Group(g) => matches!(&g.raw,tl::enums::Chat::Channel(c) if !c.left),
+                _ => false,
+            };
+            if preview || joined { return Ok(telegram_peer_card(&peer, joined)); }
+            ensure!(matches!(peer, Peer::Group(_) | Peer::Channel(_)), "Đây không phải nhóm hoặc kênh.");
+            if let Some(expected) = q["detail"]["expected"].as_str() {
+                ensure!(peer.id().to_string() == expected, "Tên Telegram đã đổi chủ. Hãy mở lại liên kết.");
+            }
+            let reference = peer.to_ref().await.map_err(|err| anyhow::anyhow!(err))?
+                .context("Không tìm thấy nhóm hoặc kênh.")?;
+            let result = client.invoke(&tl::functions::channels::JoinChannel {
+                channel: reference.into(),
+            }).await?;
+            ensure!(matches!(result, tl::enums::messages::ChatInviteJoinResult::Ok(_)),
+                "Liên kết này cần mở trong Telegram.");
+            Ok(telegram_peer_card(&peer, true))
+        }
+    }
 }
 
 async fn directory(c: &Client, q: &Value, people: &mut HashMap<String, PeerRef>) -> Result<Value> {
@@ -1354,11 +1416,17 @@ async fn worker() -> Result<()> {
             }
             continue;
         }
-        if q["op"] == "tgJoin" {
-            match join_chat(&c, &q).await {
-                Ok(()) => reply(&q, Value::Null),
-                Err(err) => error(&q, &err.to_string()),
-            }
+        if matches!(q["op"].as_str(), Some("tgJoin" | "tgResolveLink")) {
+            let client = c.clone();
+            tokio::spawn(async move {
+                match tokio::time::timeout(Duration::from_secs(20), telegram_link(&client, &q)).await {
+                    Ok(Ok(card)) => reply(&q, card),
+                    Ok(Err(err)) if err.to_string().contains("INVITE_REQUEST_SENT") =>
+                        reply(&q, json!({"pending":true})),
+                    Ok(Err(err)) => error(&q, &err.to_string()),
+                    Err(_) => error(&q, "Telegram chưa phản hồi. Hãy thử lại."),
+                }
+            });
             continue;
         }
         if q["op"] == "list" {
@@ -1556,6 +1624,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn telegram_links_are_scoped_to_chat_targets() {
+        assert!(matches!(telegram_target("https://t.me/sharetuttrickmmoa06"), Ok(TelegramTarget::Public(s)) if s=="sharetuttrickmmoa06"));
+        for link in ["https://t.me/+AbC-d_1","https://telegram.me/joinchat/AbC-d_1"] {
+            assert!(matches!(telegram_target(link), Ok(TelegramTarget::Invite(s)) if s=="AbC-d_1"));
+        }
+        for link in ["https://t.me.example.org/name","https://foo@t.me/name","https://t.me/share/url","https://t.me/+"] {
+            assert!(telegram_target(link).is_err());
+        }
+    }
+
     use super::*;
     #[test]
     fn membership_messages() {
@@ -1639,4 +1718,15 @@ mod tests {
         assert_eq!(parsed["rows"][0][0]["kind"], "text");
         assert_eq!(parsed["once"], true);
     }
+}
+
+
+#[test]
+fn mention_after_emoji() -> Result<()> {
+    let tags = json!([{"start":3,"length":3,"id":"23456789"}]);
+    let entities = mention_entities("🙂 @An", &tags)?;
+    assert!(matches!(&entities[0], tl::enums::MessageEntity::MentionName(t)
+        if t.user_id == 23456789 && t.offset == 3 && t.length == 3));
+    assert!(mention_entities("a @An", &tags).is_err());
+    Ok(())
 }

@@ -5,7 +5,7 @@
 <br />
 <br />
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.6_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.6/Sam-AIO_0.2.6_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.7_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.7/Sam-AIO_0.2.7_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
@@ -33,11 +33,20 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 
 </div>
 
-## Có gì mới trong v0.2.6
+## Có gì mới trong v0.2.7
 
-- **Gửi tệp trên Signal** — Tải lên tối đa hai tệp cùng lúc, giữ nguyên thứ tự đính kèm. Mỗi tệp có tiến độ riêng và được thử lại khi gặp lỗi mạng tạm thời.
-- **Nhận tin trên Signal** — Worker tiếp tục đọc dữ liệu từ mạng khi SQLite bận và tự kết nối lại khi luồng nhận đóng. Nếu ứng dụng thoát đột ngột, worker tự dừng để giải phóng cơ sở dữ liệu.
-- **Giao diện** — Cập nhật khung chat, thanh tài khoản và ô tìm kiếm Sam-Tool. Hộp thoại gỡ tài khoản giải thích rõ dữ liệu nào sẽ bị xóa trên máy.
+- **Nhắc tên trong nhóm.** Gõ `@` hoặc bấm nút **@** trên Zalo, Telegram, WhatsApp và Signal. Gõ tên không dấu, rồi chọn thành viên bằng chuột hoặc phím ↑ ↓ và Enter. Zalo hỗ trợ `@all`.
+- **WhatsApp.** Nút **Đồng bộ chat** kiểm tra khoảng trống trong cuộc trò chuyện đang mở và yêu cầu lịch sử 7 ngày gần nhất. Ứng dụng hiển thị thời gian chờ và kết quả. Số tin khôi phục phụ thuộc vào dữ liệu WhatsApp trả về.
+- **Telegram.** Bấm liên kết nhóm công khai hoặc liên kết mời để mở cuộc trò chuyện đã tham gia hoặc xem thông tin trước khi tham gia.
+- **Signal.** Tag giữ đúng ID khi nhiều người trùng tên và khi có emoji trước tên. Có thể nhắc tên trong chú thích tệp và bấm vào tag đã nhận để nhắc lại.
+- **Ảnh và video.** WhatsApp gửi MP4 dưới dạng video. Zalo tránh gửi trùng ảnh khi dán từ clipboard.
+
+| Nền tảng | Giới hạn gửi của Sam-AIO |
+| --- | --- |
+| Zalo | Ảnh 10 MiB, video và tệp thông thường 1 GiB mỗi tệp |
+| Telegram | 2 GB mỗi tệp gốc. Album gồm 2–10 ảnh, tối đa 10 MiB mỗi ảnh |
+| WhatsApp | 25 MiB mỗi tệp, một tệp mỗi tin |
+| Signal | 100 MiB mỗi tệp, tối đa 10 tệp mỗi tin |
 
 ---
 
@@ -166,7 +175,7 @@ Dữ liệu nằm ngoài gói ứng dụng (`~/Library/Application Support/com.s
 
 ## 📦 Cài đặt
 
-1. Tải trực tiếp [**Sam-AIO_0.2.6_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.6/Sam-AIO_0.2.6_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
+1. Tải trực tiếp [**Sam-AIO_0.2.7_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.7/Sam-AIO_0.2.7_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
 2. Mở `.dmg`, kéo **Sam-AIO.app** vào **Applications**.
 
 > [!TIP]
@@ -247,6 +256,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
+| **0.2.7** | Gợi ý @ trong nhóm trên bốn nền tảng, đồng bộ WhatsApp, mở liên kết Telegram và sửa lỗi gửi ảnh, video. |
 | **0.2.6** | Signal tải song song hai tệp, tự kết nối lại và giải phóng DB khi app thoát đột ngột. Cập nhật giao diện chat và Sam-Tool. |
 | **0.2.5** | Bổ sung **cooldown HTTP 429 theo từng thành viên nhóm** ngay trong `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, tuân thủ `Retry-After` `PT600S`, bỏ qua thành viên đang cooldown mà không spam `get_pre_key` hay làm kẹt nhóm) · dừng retry mù 500ms khi dính `RateLimitExceeded` |
 | **0.2.4** | Sửa lỗi gửi & sửa tin nhóm Signal bị kẹt `Chưa xác nhận` dù đã sang mobile (xử lý lỗi cục bộ 1 thành viên trong `send_group_body`, tự `clear_sessions` khi `UntrustedIdentity`, lưu cục bộ & ghi đầy đủ lỗi gốc ra `worker.log`) |

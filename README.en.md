@@ -5,7 +5,7 @@
 <br />
 <br />
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.6_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.6/Sam-AIO_0.2.6_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.7_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.7/Sam-AIO_0.2.7_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-security-model)
@@ -33,11 +33,20 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Quick Notes ·
 
 </div>
 
-## What’s new in v0.2.6
+## What’s new in v0.2.7
 
-- **Signal attachments** — Upload up to two files at once while preserving attachment order. Each file has its own progress and retries on transient network errors.
-- **Signal messages** — The worker keeps reading from the network while SQLite is busy and reconnects when the receive stream closes. If the app exits unexpectedly, the worker shuts down to release the database.
-- **Interface** — Updated the chat view, account sidebar and Sam-Tool search field. The removal dialog explains which local data will be deleted.
+- **Group mentions.** Type `@` or click **@** in Zalo, Telegram, WhatsApp or Signal. Search without Vietnamese accents, then click a member or use ↑ ↓ and Enter. Zalo also supports `@all`.
+- **WhatsApp.** **Đồng bộ chat** checks the open conversation for gaps and requests the last seven days of history. The app shows the countdown and result. Recovery depends on the history WhatsApp returns.
+- **Telegram.** Open public group links and invitations to go to a chat you already joined or preview the group before joining.
+- **Signal.** Mentions retain the selected member’s ID even with duplicate names or emoji before a tag. Mention a member in an attachment caption or click a received tag to mention them again.
+- **Photos and videos.** WhatsApp sends MP4 files as videos. Zalo avoids duplicate sends when pasting an image.
+
+| Platform | Sam-AIO upload limits |
+| --- | --- |
+| Zalo | 10 MiB per image, 1 GiB per video or regular file |
+| Telegram | 2 GB per original file. Albums support 2–10 photos up to 10 MiB each |
+| WhatsApp | 25 MiB per file, one file per message |
+| Signal | 100 MiB per file, up to 10 files per message |
 
 ---
 
@@ -166,7 +175,7 @@ User data lives strictly outside the app bundle (`~/Library/Application Support/
 
 ## 📦 Installation
 
-1. Download [**Sam-AIO_0.2.6_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.6/Sam-AIO_0.2.6_aarch64.dmg) directly or browse all versions on [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
+1. Download [**Sam-AIO_0.2.7_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.7/Sam-AIO_0.2.7_aarch64.dmg) directly or browse all versions on [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
 2. Open the `.dmg` and drag **Sam-AIO.app** into **Applications**.
 
 > [!TIP]
@@ -247,6 +256,7 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 
 | Version | Highlights |
 | :--- | :--- |
+| **0.2.7** | Group mentions across four platforms, WhatsApp history recovery, Telegram group links and media fixes. |
 | **0.2.6** | Signal uploads two files concurrently, reconnects automatically and releases the database after an unexpected app exit. Updated chat and Sam-Tool interfaces. |
 | **0.2.5** | Per-recipient **HTTP 429 cooldown** inside `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, honors `Retry-After` `PT600S`, skips cooling-down group members with zero `get_pre_key` spam or stalls) · stop blind 500ms retries on `RateLimitExceeded` |
 | **0.2.4** | Fix Signal group sends & edits getting stuck on `Unconfirmed` despite reaching mobile (handle single-member partial group errors in `send_group_body`, auto `clear_sessions` on `UntrustedIdentity`, save locally, and log raw errors to `worker.log`) |

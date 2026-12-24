@@ -183,6 +183,25 @@
     background-color 140ms var(--ease),
     color 140ms var(--ease);
 }
+.whatsapp .z-acts .wa-sync-chat {
+  width: auto;
+  min-width: 100px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  border: 1px solid var(--z-line);
+  background: var(--z-surface);
+  color: var(--z-text);
+  font-variant-numeric: tabular-nums;
+}
+.whatsapp .z-acts .wa-sync-chat:hover:not(:disabled) {
+  background: var(--z-surface2);
+}
+.whatsapp .z-acts .wa-sync-chat:disabled {
+  cursor: progress;
+  color: var(--z-text2);
+}
 .z-acts button:hover {
   background: var(--z-surface);
   color: var(--z-text);
@@ -1261,6 +1280,7 @@
   opacity: 0.55;
   cursor: default;
 }
+.zalo .tg-dialog .tg-confirm-join,
 .zalo .tg-dialog form button {
   flex: none;
   text-align: center;
@@ -1269,6 +1289,8 @@
   border-color: transparent;
   font-weight: 500;
 }
+.zalo .tg-dialog .tg-confirm-join { margin-right: 8px; }
+.zalo .tg-dialog .tg-confirm-join:hover:not(:disabled),
 .zalo .tg-dialog form button:hover:not(:disabled) {
   background: #ffffff;
 }
@@ -1982,3 +2004,16 @@
   color: var(--z-text2);
   font-variant-numeric: tabular-nums;
 }
+
+.zalo .z-bubble .sig-mention-tag {
+  display: inline;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 13%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.zalo .sig-mention-tag:hover { text-decoration: underline; }
+.zalo .sig-mentions small { margin-left: auto; opacity: .75; }

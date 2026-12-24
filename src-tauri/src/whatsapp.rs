@@ -20,6 +20,9 @@ use whatsapp_rust_sqlite_storage::{SqliteDatabase, SqliteDatabaseConfig};
 mod attachments;
 #[path = "whatsapp_ext.rs"]
 mod ext;
+#[path = "wa_sync.rs"]
+mod recovery;
+use recovery::log as sync_log;
 use crate::sam_chat::emit;
 fn archive(path: &Path, key: &str) -> Result<Connection> {
     let db = Connection::open(path)?;
@@ -38,11 +41,58 @@ fn archive(path: &Path, key: &str) -> Result<Connection> {
     ext::init_tables(&db)?;
     Ok(db)
 }
+const PHONE_ONLY: &str = "[WhatsApp chỉ hiển thị tin này trên điện thoại]";
+
+fn business_body(msg: &wa::Message) -> Option<&str> {
+    use wa::message::template_message::Format;
+    if msg.placeholder_message.is_set() {
+        return Some(PHONE_ONLY);
+    }
+    let template = msg.template_message.as_option();
+    let format = template.and_then(|t| t.format.as_ref());
+    let hydrated = template.and_then(|t| t.hydrated_template.as_option());
+    let alternate = match format {
+        Some(Format::HydratedFourRowTemplate(t)) => Some(t.as_ref()),
+        _ => None,
+    };
+    let variants = [hydrated, alternate];
+    if variants.iter().flatten().any(|t| t.mask_linked_devices == Some(true)) {
+        return Some(PHONE_ONLY);
+    }
+    let interactive = msg.interactive_message.as_option().or_else(|| match format {
+        Some(Format::InteractiveMessageTemplate(m)) => Some(m.as_ref()),
+        _ => None,
+    });
+    let buttons = msg.buttons_message.as_option();
+    let list = msg.list_message.as_option();
+    let text = variants.into_iter().flatten()
+        .filter_map(|t| t.hydrated_content_text.as_deref())
+        .chain([
+            interactive.and_then(|m| m.body.as_option()?.text.as_deref()),
+            buttons.and_then(|m| m.content_text.as_deref()),
+            list.and_then(|m| m.description.as_deref()),
+            list.and_then(|m| m.title.as_deref()),
+        ].into_iter().flatten())
+        .find(|text| !text.trim().is_empty());
+    text.or_else(|| {
+        (template.is_some() || interactive.is_some() || buttons.is_some() || list.is_some()
+            || msg.highly_structured_message.is_set())
+            .then_some("[Tin doanh nghiệp · Mở WhatsApp trên điện thoại để xem]")
+    })
+}
+
+fn phone_only(msg: &wa::Message) -> bool {
+    business_body(msg.get_base_message()) == Some(PHONE_ONLY)
+}
+
 fn body(msg: &wa::Message) -> Option<String> {
     if msg.is_view_once() {
         return Some("[Xem một lần trên điện thoại]".into());
     }
     let msg = msg.get_base_message();
+    if let Some(text) = business_body(msg) {
+        return Some(text.to_owned());
+    }
     if let Some(s) = msg.text_content().filter(|s| !s.is_empty()) {
         return Some(s.to_string());
     }
@@ -79,9 +129,9 @@ struct Entry<'a> {
     author: &'a str,
     body: &'a str,
 }
-fn insert(db: &Connection, m: Entry, live: bool) -> Result<()> {
+fn insert(db: &Connection, m: Entry, live: bool) -> Result<bool> {
     if m.mid.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     let added = db.execute(
         "INSERT OR IGNORE INTO messages(chat,mid,ts,mine,sender,author,body) VALUES(?,?,?,?,?,?,?)",
@@ -95,7 +145,7 @@ fn insert(db: &Connection, m: Entry, live: bool) -> Result<()> {
         };
         db.execute("INSERT INTO threads(chat,name,unread) VALUES(?,?,?) ON CONFLICT(chat) DO UPDATE SET unread=unread+excluded.unread,name=CASE WHEN name='' THEN excluded.name ELSE name END",params![m.chat,name,live&&!m.mine])?;
     }
-    Ok(())
+    Ok(added > 0)
 }
 fn save_mute(db: &Connection, chat: &str, muted: bool, until_ms: i64) -> Result<()> {
     if muted {
@@ -113,6 +163,18 @@ fn save_quote(db: &Connection, chat: &str, mid: &str, msg: &wa::Message) -> Resu
         db.execute("INSERT OR REPLACE INTO message_quotes VALUES(?,?,?)", params![chat, mid, original])?;
     }
     Ok(())
+}
+
+fn with_mentions(message: wa::Message, text: &str, tags: &Value) -> Result<wa::Message> {
+    let Some(tags) = tags.as_array().filter(|a| !a.is_empty()) else { return Ok(message) };
+    let mut context = message.context_info().cloned().unwrap_or_default();
+    for tag in tags {
+        let jid = wa_person(tag.as_str().context("Thiếu ID WhatsApp")?)?.to_non_ad_string();
+        if !context.mentioned_jid.contains(&jid) {
+            context.mentioned_jid.push(jid);
+        }
+    }
+    Ok(wa::Message::text_with_context(text, context))
 }
 
 fn quoted_text(db: &Connection, chat: &Jid, mid: &str, own: Option<Jid>, text: &str) -> Result<wa::Message> {
@@ -230,7 +292,8 @@ fn resolve(db: &Connection, id: &str) -> Result<String> {
         |r| r.get(0),
     )?)
 }
-fn sync(db: &mut Connection, h: &wa::HistorySync) -> Result<()> {
+fn sync(db: &mut Connection, h: &wa::HistorySync) -> Result<usize> {
+    let mut added = 0;
     let tx = db.transaction()?;
     for mapping in &h.phone_number_to_lid_mappings {
         if let (Some(lid), Some(phone)) = (mapping.lid_jid.as_deref(), mapping.pn_jid.as_deref()) {
@@ -295,7 +358,7 @@ fn sync(db: &mut Connection, h: &wa::HistorySync) -> Result<()> {
                 .as_deref()
                 .or(m.participant.as_deref())
                 .unwrap_or(id);
-            insert(
+            added += insert(
                 &tx,
                 Entry {
                     chat: id,
@@ -307,13 +370,13 @@ fn sync(db: &mut Connection, h: &wa::HistorySync) -> Result<()> {
                     body: &text,
                 },
                 false,
-            )?;
+            )? as usize;
             save_quote(&tx, id, mid, msg)?;
             attachments::store(&tx, id, mid, msg)?;
         }
     }
     tx.commit()?;
-    Ok(())
+    Ok(added)
 }
 
 type Archive = Arc<Mutex<Option<Connection>>>;
@@ -413,7 +476,37 @@ fn remember_range(
     tx.commit()?;
     Ok(added > 0)
 }
-async fn event(db: &Archive, client: &Client, e: &Event, base: &Path, key: &str) -> Result<()> {
+fn sqlite_code(err: &anyhow::Error) -> Option<i32> {
+    match err.downcast_ref::<rusqlite::Error>()? {
+        rusqlite::Error::SqliteFailure(code, _) => Some(code.extended_code),
+        _ => None,
+    }
+}
+
+fn store_live(db: &mut Connection, entry: Entry, msg: &wa::Message) -> Result<Option<bool>> {
+    let tx = db.transaction()?;
+    let sender = if entry.mine { "me" } else { entry.author };
+    if ext::ingest_special(&tx, entry.chat, msg, sender)? {
+        tx.commit()?;
+        return Ok(None);
+    }
+    let Some(text) = body(msg) else { return Ok(None) };
+    let (chat, mid) = (entry.chat, entry.mid);
+    let added = insert(&tx, Entry { body: &text, ..entry }, true)?;
+    save_quote(&tx, chat, mid, msg)?;
+    attachments::store(&tx, chat, mid, msg)?;
+    tx.commit()?;
+    Ok(Some(added))
+}
+
+async fn event(db: &Archive, client: &Arc<Client>, e: &Event, base: &Path, key: &str) -> Result<()> {
+    if matches!(e, Event::Connected(_) | Event::Disconnected(_) | Event::LoggedOut(_) |
+        Event::StreamReplaced(_) | Event::TemporaryBan(_) | Event::ConnectFailure(_)) {
+        sync_log(base, format!("event={:?} auto_reconnect={}", e.kind(), client.auto_reconnect_enabled()));
+    }
+    if let Event::ConnectFailure(failure) = e {
+        sync_log(base, format!("connect_failure reason={:?}", failure.reason));
+    }
     // Ordered delivery can contain a history chunk before the ready notification.
     if matches!(
         e,
@@ -437,7 +530,41 @@ async fn event(db: &Archive, client: &Client, e: &Event, base: &Path, key: &str)
             *db.lock().unwrap() = None;
             emit("relink", Value::Null)
         }
-        Event::Connected(_) => emit("ready", Value::Null),
+        Event::Connected(_) => {
+            emit("ready", Value::Null);
+            let (client, base) = (client.clone(), base.to_owned());
+            tokio::spawn(async move {
+                let _ = recovery::recover(&client, &base, false).await;
+            });
+        }
+        Event::Disconnected(v) => {
+            use whatsapp_rust::wacore::net::DisconnectReason;
+            let reason = match &v.reason {
+                DisconnectReason::ServerClose { code, .. } => format!("server_close code={code:?}"),
+                DisconnectReason::ReadError(_) => "read_error".into(),
+                DisconnectReason::StreamEnded => "eof".into(),
+                DisconnectReason::PrimaryAppStateInitializationFailed => "state_init_failed".into(),
+                _ => "unknown".into(),
+            };
+            sync_log(base, format!("disconnect reason={reason}"));
+            if client.auto_reconnect_enabled() {
+                emit("waConnecting", json!("WhatsApp mất kết nối. Đang thử lại…"));
+            }
+        }
+        Event::StreamReplaced(_) => emit("failed", json!("Phiên WhatsApp đã được mở ở nơi khác.")),
+        Event::OfflineSyncPreview(v) => sync_log(base, format!("offline_expected messages={}",v.messages)),
+        Event::OfflineSyncInterrupted(v) => sync_log(base, format!("offline_interrupted delivered={} total={}",v.delivered,v.total)),
+        Event::UndecryptableMessage(v) => {
+            sync_log(base, format!("undecryptable unavailable={} mode={:?}",v.is_unavailable,v.decrypt_fail_mode));
+            // wa-rs owns per-message retry and placeholder resend.
+        }
+        Event::FullHistorySyncOnDemandResponse(v) => {
+            let code = v.response_code.map(|c| c as i32);
+            sync_log(base, format!("history_response code={code:?}"));
+            if code != Some(0) {
+                emit("waSyncStatus", json!("Điện thoại không chấp nhận đồng bộ lịch sử. WhatsApp vẫn nhận tin trực tiếp."));
+            }
+        }
         Event::ConnectFailure(failure) if !failure.reason.should_reconnect() => {
             emit("failed", json!(format!("WhatsApp từ chối kết nối ({:?}).", failure.reason)));
         }
@@ -502,16 +629,24 @@ async fn event(db: &Archive, client: &Client, e: &Event, base: &Path, key: &str)
                 emit("changed", Value::Null)
             }
         }
-        Event::OfflineSyncCompleted(_) => emit("changed", Value::Null),
+        Event::OfflineSyncCompleted(v) => {
+            sync_log(base, format!("offline_complete count={}",v.count));
+            emit("changed", Value::Null)
+        }
         Event::HistorySync(data) => {
             let h = data
                 .get()
                 .ok_or_else(|| anyhow!("Không đọc được lịch sử"))?;
-            with_db(db, |db| sync(db, h))?;
-            if !h.conversations.is_empty() {
+            let added = with_db(db, |db| sync(db, h))?;
+            let total: usize = h.conversations.iter().map(|c|c.messages.len()).sum();
+            let masked = h.conversations.iter().flat_map(|c| &c.messages)
+                .filter_map(|item| item.message.as_option()?.message.as_option())
+                .filter(|msg| phone_only(msg)).count();
+            sync_log(base, format!("history received={total} inserted={added} phone_only={masked}"));
+            if !h.conversations.is_empty() || matches!(data.sync_type(), 2 | 3 | 9) {
                 emit(
                     "waProgress",
-                    json!({"progress":data.progress(),"chats":h.conversations.len()}),
+                    json!({"progress":data.progress(),"chats":h.conversations.len(),"inserted":added,"kind":data.sync_type()}),
                 );
             }
             if let Some(token) = data.peer_data_request_session_id() {
@@ -523,45 +658,44 @@ async fn event(db: &Archive, client: &Client, e: &Event, base: &Path, key: &str)
             emit("changed", Value::Null)
         }
         Event::Messages(batch) => {
+            let mut inserted = 0;
+            let mut failed = 0;
+            let mut skipped = 0;
+            let mut duplicates = 0;
+            let mut masked = 0;
             for x in batch.messages.iter() {
                 let i = &x.info;
-                let s = &i.source;
-                let chat = canonical(db, client, &s.chat).await?;
-                if !supported(&chat) || i.is_status_stanza {
+                let source = &i.source;
+                if i.is_status_stanza {
+                    skipped += 1;
                     continue;
                 }
-                let author = s.sender.to_non_ad_string();
-                let special = with_db(db, |db| {
-                    ext::ingest_special(db, &chat, &x.message, if s.is_from_me { "me" } else { &author })
-                })?;
-                if special {
-                    continue;
+                masked += usize::from(phone_only(&x.message));
+                let result = async {
+                    let chat = canonical(db, client, &source.chat).await?;
+                    if !supported(&chat) || i.id.as_str().is_empty() {
+                        return Ok(None);
+                    }
+                    let author = source.sender.to_non_ad_string();
+                    let name = if i.push_name.is_empty() { author.as_str() } else { i.push_name.as_str() };
+                    with_db(db, |db| store_live(db, Entry {
+                        chat: &chat, mid: i.id.as_str(), ts: i.timestamp.as_millis(),
+                        mine: source.is_from_me, sender: name, author: &author, body: "",
+                    }, &x.message))
+                }.await;
+                match result {
+                    Ok(Some(true)) => inserted += 1,
+                    Ok(Some(false)) => duplicates += 1,
+                    Ok(None) => skipped += 1,
+                    Err(err) => {
+                        failed += 1;
+                        sync_log(base, format!("live_error sqlite={:?}", sqlite_code(&err)));
+                    }
                 }
-                let Some(text) = body(&x.message) else {
-                    continue;
-                };
-                let name = if i.push_name.is_empty() {
-                    author.as_str()
-                } else {
-                    i.push_name.as_str()
-                };
-                with_db(db, |db| {
-                    insert(
-                        db,
-                        Entry {
-                            chat: &chat,
-                            mid: i.id.as_str(),
-                            ts: i.timestamp.as_millis(),
-                            mine: s.is_from_me,
-                            sender: name,
-                            author: &author,
-                            body: &text,
-                        },
-                        true,
-                    )?;
-                    save_quote(db, &chat, i.id.as_str(), &x.message)?;
-                    attachments::store(db, &chat, i.id.as_str(), &x.message)
-                })?;
+            }
+            sync_log(base, format!("live origin={:?} received={} inserted={inserted} duplicates={duplicates} phone_only={masked} skipped={skipped} failed={failed}",batch.origin,batch.messages.len()));
+            if failed > 0 {
+                emit("warning", json!(format!("Không lưu được {failed} tin WhatsApp. Bấm Đồng bộ chat để thử lại.")));
             }
             emit("changed", Value::Null)
         }
@@ -617,11 +751,14 @@ async fn attachment(client: &Client, path: &Path, voice: bool) -> Result<wa::Mes
         return Ok(media::audio_message(upload, o));
     }
     let img = matches!(mime.as_str(), "image/png" | "image/jpeg");
+    let video = mime == "video/mp4";
     let upload = client
         .upload(
             data,
             if img {
                 MediaType::Image
+            } else if video {
+                MediaType::Video
             } else {
                 MediaType::Document
             },
@@ -632,12 +769,22 @@ async fn attachment(client: &Client, path: &Path, voice: bool) -> Result<wa::Mes
         let mut o = media::ImageOptions::default();
         o.mimetype = Some(mime);
         media::image_message(upload, o)
+    } else if video {
+        let mut o = media::VideoOptions::default();
+        o.mimetype = Some(mime);
+        media::video_message(upload, o)
     } else {
         let mut o = media::DocumentOptions::default();
         o.mimetype = Some(mime);
         o.file_name = path.file_name().map(|s| s.to_string_lossy().into_owned());
         media::document_message(upload, o)
     })
+}
+fn latest(db: &Connection, id: &str) -> Result<Option<(String, bool, i64)>> {
+    Ok(db.query_row(
+        "SELECT mid,mine,ts FROM messages WHERE chat=? AND ts>0 ORDER BY ts DESC,mid DESC LIMIT 1",
+        [id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+    ).optional()?)
 }
 fn oldest(db: &Connection, id: &str) -> Result<Option<(String, bool, i64)>> {
     Ok(db.query_row("SELECT mid,mine,ts FROM anchors WHERE chat=?1 UNION ALL SELECT mid,mine,ts FROM messages WHERE chat=?1 AND ts>0 ORDER BY ts,mid LIMIT 1",[id],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?))).optional()?)
@@ -780,7 +927,9 @@ async fn request(db: &Archive, client: &Arc<Client>, q: &Value) -> Result<Value>
             })
         }
         "waHistory" => {
-            let Some((mid, mine, ts)) = with_db(db, |db| oldest(db, id))? else {
+            let recent = q["detail"]["recent"] == true;
+            let anchor = with_db(db, |db| if recent { latest(db, id) } else { oldest(db, id) })?;
+            let Some((mid, mine, ts)) = anchor else {
                 return Err(anyhow!("Chưa có mốc tin nhắn. Mở WhatsApp trên điện thoại và chờ đồng bộ. Nếu vẫn trống, hãy liên kết lại bằng mã QR."));
             };
             let token = tokio::time::timeout(
@@ -864,11 +1013,12 @@ async fn request(db: &Archive, client: &Arc<Client>, q: &Value) -> Result<Value>
             } else {
                 let text = q["text"].as_str().unwrap_or("");
                 ensure!(!text.trim().is_empty(), "Tin nhắn trống");
-                if let Some(mid) = q["detail"]["mid"].as_str() {
+                let base = if let Some(mid) = q["detail"]["mid"].as_str() {
                     with_db(db, |db| quoted_text(db, &jid, mid, client.pn(), text))?
                 } else {
                     wa::Message::text(text)
-                }
+                };
+                with_mentions(base, text, &q["detail"]["mentions"])?
             };
             let text = body(&msg).unwrap_or_else(|| "Tệp".into());
             let sent = client.send_message(jid, msg.clone()).await?;
@@ -925,6 +1075,8 @@ async fn worker(base: &Path) -> Result<()> {
     let db: Archive = Arc::new(Mutex::new(None));
     let shared = db.clone();
     let base = base.to_owned();
+    let log_dir = base.clone();
+    sync_log(&base, "worker_start");
     let mut history_config = whatsapp_rust::wacore::store::device::default_history_sync_config();
     history_config.full_sync_days_limit = Some(365);
     history_config.on_demand_ready = Some(true);
@@ -943,6 +1095,7 @@ async fn worker(base: &Path) -> Result<()> {
             let (db, base, key) = (shared.clone(), base.clone(), key.clone());
             async move {
                 if let Err(err) = event(&db, &c, &e, &base, &key).await {
+                    sync_log(&base, format!("event_error kind={:?} sqlite={:?}",e.kind(),sqlite_code(&err)));
                     emit(
                         if matches!(&*e, Event::Connected(_) | Event::PairingQrCode(_)) {
                             "failed"
@@ -957,9 +1110,12 @@ async fn worker(base: &Path) -> Result<()> {
         .build()
         .await?;
     let client = bot.client();
+    client.set_auto_reconnect(true);
+    tokio::spawn(recovery::monitor(client.clone(), log_dir.clone()));
     let mut pending = Some(bot);
     let mut running = None;
     if client.pn().is_some() {
+        emit("waConnecting", json!("Đang kết nối lại WhatsApp…"));
         running = Some(pending.take().unwrap().spawn())
     } else {
         emit("signedOut", Value::Null)
@@ -983,6 +1139,16 @@ async fn worker(base: &Path) -> Result<()> {
                         Ok(Ok(v)) => emit("reply", json!({"seq":q["seq"],"data":v})),
                         Ok(Err(error)) => emit("reply", json!({"seq":q["seq"],"error":error.to_string()})),
                         Err(_) => emit("reply", json!({"seq":q["seq"],"error":"Hết thời gian tải tệp WhatsApp."})),
+                    }
+                });
+                continue;
+            }
+            Some("waRecover") => {
+                let (client, base) = (client.clone(), log_dir.clone());
+                tokio::spawn(async move {
+                    match recovery::recover(&client, &base, true).await {
+                        Ok(wait) => emit("reply", json!({"seq":q["seq"],"data":{"retryMs":wait.as_nanos().div_ceil(1_000_000) as u64}})),
+                        Err(e) => emit("reply", json!({"seq":q["seq"],"error":e.to_string()})),
                     }
                 });
                 continue;
@@ -1175,6 +1341,9 @@ mod tests {
         for n in 0..67 {
             insert(&db, sample(&format!("{n:02}")), false)?;
         }
+        assert_eq!(latest(&db, "1@g.us")?.unwrap().0, "66");
+        assert_eq!(oldest(&db, "1@g.us")?.unwrap().0, "00");
+        assert!(latest(&db, "2@g.us")?.is_none());
         let page = history(&db, "1@g.us", &Value::Null)?;
         assert_eq!(page[0]["mid"], "07");
         let older = history(&db, "1@g.us", &page[0])?;
@@ -1229,6 +1398,49 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn live_failure_isolated_then_missing_message_recovered_once() -> Result<()> {
+        let mut db = archive(Path::new(":memory:"), "test")?;
+        db.execute_batch("CREATE TEMP TRIGGER fail_one BEFORE INSERT ON messages
+            WHEN NEW.mid='b' BEGIN SELECT RAISE(ABORT,'simulated write failure'); END;")?;
+        let msg = wa::Message::text("sample");
+        let ids = ["a", "b", "c"];
+        for mid in ids {
+            let result = store_live(&mut db, sample(mid), &msg);
+            if mid == "b" {
+                assert!(sqlite_code(&result.unwrap_err()).is_some());
+            } else {
+                assert_eq!(result?, Some(true));
+            }
+        }
+        assert_eq!(list(&db)?[0]["unread"], 2);
+        assert_eq!(history(&db, "1@g.us", &Value::Null)?[1]["mid"], "c");
+        db.execute_batch("DROP TRIGGER fail_one")?;
+        let mut thread = wa::Conversation::default();
+        thread.id = "1@g.us".into();
+        for mid in ids {
+            let mut key = wa::MessageKey::default();
+            key.id = Some(mid.into());
+            let mut info = wa::WebMessageInfo::default();
+            info.key = Some(key).into();
+            info.message = Some(msg.clone()).into();
+            info.message_timestamp = Some(123);
+            let mut item = wa::HistorySyncMsg::default();
+            item.message = Some(info).into();
+            thread.messages.push(item);
+        }
+        let mut batch = wa::HistorySync::default();
+        batch.conversations.push(thread);
+        assert_eq!(sync(&mut db, &batch)?, 1);
+        assert_eq!(sync(&mut db, &batch)?, 0);
+        assert_eq!(store_live(&mut db, sample("b"), &msg)?, Some(false));
+        let rows = history(&db, "1@g.us", &Value::Null)?;
+        assert_eq!(rows.as_array().unwrap().len(), 3);
+        assert_eq!(rows[1]["mid"], "b");
+        assert_eq!(list(&db)?[0]["unread"], 2);
+        Ok(())
+    }
+
+    #[test]
     fn replaying_history_preserves_read_state() -> Result<()> {
         let mut db = archive(Path::new(":memory:"), "test")?;
         let mut key = wa::MessageKey::default();
@@ -1258,6 +1470,53 @@ mod tests {
         assert_eq!(rows[0]["ts"], 123000);
         Ok(())
     }
+    #[test]
+    fn business_messages_and_phone_only_placeholders() -> Result<()> {
+        use wa::message::template_message::{Format, HydratedFourRowTemplate};
+        let mut db = archive(Path::new(":memory:"), "test")?;
+        let mut msg = wa::Message::default();
+        let mut template = wa::message::TemplateMessage::default();
+        let mut content = HydratedFourRowTemplate::default();
+        content.hydrated_content_text = Some("Thông báo thử".into());
+        template.hydrated_template = Some(content.clone()).into();
+        msg.template_message = Some(template.clone()).into();
+        assert_eq!(store_live(&mut db, sample("business"), &msg)?, Some(true));
+        assert_eq!(list(&db)?[0]["last"], "Thông báo thử");
+        content.mask_linked_devices = Some(true);
+        template.format = Some(Format::HydratedFourRowTemplate(Box::new(content)));
+        msg.template_message = Some(template).into();
+        assert_eq!(body(&msg).as_deref(), Some(PHONE_ONLY));
+        let mut notice = wa::Message::default();
+        notice.placeholder_message = Some(wa::message::PlaceholderMessage::default()).into();
+        assert_eq!(store_live(&mut db, sample("masked"), &notice)?, Some(true));
+        assert_eq!(history(&db, "1@g.us", &Value::Null)?[1]["text"], PHONE_ONLY);
+        let mut interactive = wa::message::InteractiveMessage::default();
+        let mut inner = wa::message::interactive_message::Body::default();
+        inner.text = Some("Chọn mục".into());
+        interactive.body = Some(inner).into();
+        let mut prompt = wa::Message::default();
+        prompt.interactive_message = Some(interactive).into();
+        assert_eq!(body(&prompt).as_deref(), Some("Chọn mục"));
+        assert!(!phone_only(&prompt));
+        assert!(phone_only(&notice));
+        let mut key = wa::MessageKey::default();
+        key.id = Some("replayed".into());
+        let mut web = wa::WebMessageInfo::default();
+        web.key = Some(key).into();
+        web.message = Some(prompt).into();
+        web.message_timestamp = Some(124);
+        let mut item = wa::HistorySyncMsg::default();
+        item.message = Some(web).into();
+        let mut thread = wa::Conversation::default();
+        thread.id = "1@g.us".into();
+        thread.messages.push(item);
+        let mut batch = wa::HistorySync::default();
+        batch.conversations.push(thread);
+        assert_eq!(sync(&mut db, &batch)?, 1);
+        assert_eq!(list(&db)?[0]["last"], "Chọn mục");
+        Ok(())
+    }
+
     #[test]
     fn extracts_text_and_document_name() {
         assert_eq!(body(&wa::Message::text("Xin chào")).unwrap(), "Xin chào");
@@ -1343,5 +1602,18 @@ fn app_state_recovers_only_matching_chat() -> Result<()> {
     assert_eq!(oldest(&db, "32@lid")?, Some(("m120".into(), false, 120000)));
     assert_eq!(list(&db)?[0]["canFetch"], true);
     assert_eq!(oldest(&db, "35@lid")?, None);
+    Ok(())
+}
+
+
+#[test]
+fn whatsapp_mention_keeps_quote() -> Result<()> {
+    let mut ctx = wa::ContextInfo::default();
+    ctx.stanza_id = Some("reply".into());
+    let base = wa::Message::text_with_context("@123456",ctx);
+    let msg = with_mentions(base,"@123456",&json!(["123456@lid","123456@lid"]))?;
+    let ctx = msg.context_info().unwrap();
+    assert_eq!(ctx.stanza_id.as_deref(),Some("reply"));
+    assert_eq!(ctx.mentioned_jid, ["123456@lid"]);
     Ok(())
 }

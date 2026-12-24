@@ -134,10 +134,15 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
     apply_options(&mut d, detail);
     d.quote = quote(m, t, detail).await;
     let caption = q["text"].as_str().filter(|s| !s.trim().is_empty());
-    if q["op"] == "send" {
-        let body = caption.ok_or_else(|| user("Tin nhắn trống"))?;
+    if let Some(body) = caption {
         d.body_ranges = mention_ranges(body, &detail["mentions"]);
+        if let Some(tags) = detail["mentions"].as_array() {
+            ensure!(tags.len() == d.body_ranges.len(), "Tag Signal không hợp lệ.");
+        }
         d.body = Some(body.into());
+    }
+    if q["op"] == "send" {
+        caption.ok_or_else(|| user("Tin nhắn trống"))?;
         return deliver_with_retry(m, t, d, ts).await;
     }
     let paths: Vec<PathBuf> = match q["paths"].as_array() {
@@ -243,9 +248,6 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
     uploaded.sort_by_key(|(index, _)| *index);
     d.attachments
         .extend(uploaded.into_iter().map(|(_, pointer)| pointer));
-    if let Some(c) = caption {
-        d.body = Some(c.into());
-    }
     deliver_with_retry(m, t, d, ts).await
 }
 
@@ -732,43 +734,46 @@ fn mention_aci(r: &BodyRange) -> Option<String> {
     }
 }
 
-/// Replace each mention placeholder with `@Name` (or `@Bạn` for me).
-fn resolve_mentions(
+/// Signal and the webview both index strings in UTF-16 code units.
+fn display_mentions(
     body: &str,
     ranges: &[BodyRange],
     names: &HashMap<String, String>,
     me: &str,
-) -> String {
-    let mut spans: Vec<(usize, usize, String)> = ranges
-        .iter()
-        .filter_map(|r| Some((r.start? as usize, r.length? as usize, mention_aci(r)?)))
+) -> (String, Vec<Value>) {
+    let mut spans: Vec<_> = ranges.iter()
+        .filter_map(|r| Some((r.start? as usize, r.length?, mention_aci(r)?)))
         .collect();
-    if spans.is_empty() {
-        return body.to_owned();
-    }
-    spans.sort_by(|a, b| b.0.cmp(&a.0));
-    let mut units: Vec<u16> = body.encode_utf16().collect();
+    if spans.is_empty() { return (body.to_owned(), vec![]); }
+    spans.sort_by_key(|span| span.0);
+    let units: Vec<u16> = body.encode_utf16().collect();
+    let mut output = Vec::with_capacity(units.len());
+    let mut tags = Vec::new();
+    let mut cursor = 0;
     for (start, len, aci) in spans {
-        if len == 0 || start + len > units.len() {
+        if len != 1 || start < cursor || units.get(start) != Some(&0xFFFC)
+            || !matches!(ServiceId::parse_from_service_id_string(&aci), Some(ServiceId::Aci(_))) {
             continue;
         }
-        let name = if aci == me {
-            "Bạn".to_owned()
-        } else {
-            names
-                .get(&aci)
-                .cloned()
+        output.extend_from_slice(&units[cursor..start]);
+        let name = if aci == me { "Bạn".to_owned() } else {
+            names.get(&aci).filter(|n| !n.is_empty() && *n != &aci).cloned()
                 .unwrap_or_else(|| aci.chars().take(8).collect())
         };
-        units.splice(start..start + len, format!("@{name}").encode_utf16());
+        let offset = output.len();
+        output.push(b'@' as u16);
+        output.extend(name.encode_utf16());
+        tags.push(json!({"start":offset,"length":output.len()-offset,"id":aci,"name":name,"isMe":aci==me}));
+        cursor = start + 1;
     }
-    String::from_utf16_lossy(&units)
+    output.extend_from_slice(&units[cursor..]);
+    (String::from_utf16_lossy(&output), tags)
 }
 
 fn named_text(c: &Content, names: &HashMap<String, String>, me: &ServiceId) -> Option<String> {
     let body = text(c)?;
     Some(match data(c) {
-        Some(d) => resolve_mentions(&body, &d.body_ranges, names, &me.service_id_string()),
+        Some(d) => display_mentions(&body, &d.body_ranges, names, &me.service_id_string()).0,
         None => body,
     })
 }
@@ -888,9 +893,8 @@ impl Inbox {
             if let Some(&revision) = revisions.get(&(row_time(&c) as i64))
                 && let Some(update) = store.message(t, revision as u64).await?
                 && update.metadata.sender == c.metadata.sender
-                && let Some(body) = edit_of(&update)
-                    .and_then(|e| e.data_message.as_ref())
-                    .and_then(|d| d.body.as_ref())
+                && let Some(edit) = edit_of(&update).and_then(|e| e.data_message.as_ref())
+                && let Some(body) = edit.body.as_ref()
                     .filter(|s| !s.trim().is_empty())
             {
                 let original = match &mut c.body {
@@ -903,6 +907,7 @@ impl Inbox {
                 };
                 if let Some(d) = original.filter(|d| d.body.is_some() && !d.is_view_once()) {
                     d.body = Some(body.clone());
+                    d.body_ranges.clone_from(&edit.body_ranges);
                     edited = true;
                 }
             }
@@ -1115,7 +1120,7 @@ impl Inbox {
                         );
                     }
                 }
-                let Some(body) = named_text(&c, &self.names, &self.me) else {
+                let Some(body) = text(&c) else {
                     continue;
                 };
                 let id = c.metadata.sender.service_id_string();
@@ -1125,13 +1130,19 @@ impl Inbox {
                 let reply = data(&c)
                     .and_then(|d| d.quote.clone())
                     .map(|qq| json!({"text":qq.text,"author":qq.author_aci,"ts":qq.id}));
-                let body = if signal["items"]
+                let body = if !data(&c).is_some_and(|d| d.is_view_once()) && signal["items"]
                     .as_array()
                     .is_some_and(|a| a.iter().any(|v| v["preview"].is_null()))
                 {
                     data(&c).and_then(|d| d.body.clone()).unwrap_or_default()
                 } else {
                     body
+                };
+                let (body, tags) = match data(&c) {
+                    Some(d) if !d.is_view_once() => display_mentions(
+                        &body, &d.body_ranges, &self.names, &self.me.service_id_string(),
+                    ),
+                    _ => (body, vec![]),
                 };
                 let editable = mine
                     && data(&c).is_some_and(|d| {
@@ -1145,7 +1156,7 @@ impl Inbox {
                 } else {
                     0
                 };
-                rows.push(json!({"editable":editable,"edited":edited,"signal":signal,"reply":reply,"pinned":false,"reactions":Value::Null,"from":if mine{"me"}else{&id},"sender":self.names.get(&id).unwrap_or(&id),"ts":c.timestamp(),"text":body,"mentionsMe":mentions_me(&c,&self.me),"msg_type":"text","delivered":st>=1,"seen":st>=2}));
+                rows.push(json!({"signalTags":tags,"editable":editable,"edited":edited,"signal":signal,"reply":reply,"pinned":false,"reactions":Value::Null,"from":if mine{"me"}else{&id},"sender":self.names.get(&id).unwrap_or(&id),"ts":c.timestamp(),"text":body,"mentionsMe":mentions_me(&c,&self.me),"msg_type":"text","delivered":st>=1,"seen":st>=2}));
                 if rows.len() == 60 {
                     break;
                 }
@@ -1496,7 +1507,13 @@ impl Inbox {
                 let Thread::Group(mk) = t else {
                     return Ok(Value::Null);
                 };
-                return groups::members(m, &self.names, self.me, *mk).await;
+                let info = groups::members(m, &self.names, self.me, *mk).await?;
+                for member in info["members"].as_array().into_iter().flatten() {
+                    if let (Some(id), Some(name)) = (member["id"].as_str(), member["name"].as_str()) {
+                        self.names.insert(id.to_owned(), name.to_owned());
+                    }
+                }
+                return Ok(info);
             }
             "signalGroupRename" => {
                 let Thread::Group(mk) = t else {
@@ -2361,6 +2378,22 @@ mod tests {
     }
 
     #[test]
+    fn mentions_keep_distinct_ids_and_utf16_positions() {
+        let a = "11111111-2222-4333-8444-555555555555";
+        let b = "99999999-2222-4333-8444-555555555555";
+        let body = "🙂 \u{fffc} + \u{fffc}";
+        let ranges = mention_ranges(body, &json!([{"start":3,"aci":a},{"start":7,"aci":b}]));
+        let names = HashMap::from([(a.to_owned(), "Đức".to_owned()),(b.to_owned(), "Đức".to_owned())]);
+        let (text,tags) = display_mentions(body, &ranges, &names, "");
+        assert_eq!(text, "🙂 @Đức + @Đức");
+        assert_eq!(tags[0]["start"], 3);
+        assert_eq!(tags[1]["start"], 10);
+        assert_eq!(tags[1]["id"], b);
+        assert_eq!(tags[0]["id"], a);
+        assert!(display_mentions("ordinary text", &ranges, &names, "").1.is_empty());
+    }
+
+    #[test]
     fn mentions_round_trip_with_names() {
         let aci = "11111111-2222-4333-8444-555555555555";
         let me = "99999999-2222-4333-8444-555555555555";
@@ -2371,10 +2404,10 @@ mod tests {
         assert_eq!(ranges.len(), 2);
         let names = HashMap::from([(aci.to_owned(), "Minh Khôi".to_owned())]);
         assert_eq!(
-            resolve_mentions(body, &ranges, &names, me),
+            display_mentions(body, &ranges, &names, me).0,
             "Chào @Minh Khôi và @Bạn 👋"
         );
-        assert_eq!(resolve_mentions("không tag", &[], &names, me), "không tag");
+        assert_eq!(display_mentions("không tag", &[], &names, me).0, "không tag");
     }
 
     #[test]

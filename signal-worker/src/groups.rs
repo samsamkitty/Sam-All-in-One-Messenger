@@ -124,20 +124,23 @@ pub async fn members(
         .await?
         .context("Không tìm thấy nhóm Signal")?;
     let my_id = me.service_id_string();
-    let list: Vec<Value> = group
-        .members
-        .iter()
-        .map(|m| {
-            let id = ServiceId::Aci(m.aci).service_id_string();
-            let name = names.get(&id).cloned().unwrap_or_else(|| id.clone());
-            json!({
-                "id": id,
-                "name": name,
-                "admin": matches!(m.role, Role::Administrator),
-                "isMe": id == my_id,
-            })
-        })
-        .collect();
+    let mut list = Vec::with_capacity(group.members.len());
+    for m in &group.members {
+        let service = ServiceId::Aci(m.aci);
+        let id = service.service_id_string();
+        let name = match names.get(&id).filter(|n| !n.trim().is_empty() && *n != &id) {
+            Some(name) => name.clone(),
+            None => client.store().profile(service.raw_uuid(), m.profile_key).await
+                .ok().flatten().and_then(|p| p.name).map(|n| n.to_string())
+                .filter(|n| !n.trim().is_empty()).unwrap_or_else(|| id[..8].to_owned()),
+        };
+        list.push(json!({
+            "id": id,
+            "name": name,
+            "admin": matches!(m.role, Role::Administrator),
+            "isMe": id == my_id,
+        }));
+    }
     Ok(json!({
         "title": group.title,
         "description": group.description,
