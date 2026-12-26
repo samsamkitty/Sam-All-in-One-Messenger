@@ -268,8 +268,7 @@ pub(crate) async fn handle_peer_op(
             Ok(Some(json!(true)))
         }
         "tgTtl" => {
-            let period = q["detail"]["seconds"].as_u64().unwrap_or(0) as i32;
-            ensure!(period >= 0 && period <= 366 * 86400, "Thời gian không hợp lệ");
+            let period = history_ttl(&q["detail"]["seconds"])?;
             c.invoke(&tl::functions::messages::SetHistoryTtl {
                 peer: peer.into(),
                 period,
@@ -609,4 +608,21 @@ pub(crate) async fn forward_with_options(
     })
     .await?;
     Ok(())
+}
+
+fn history_ttl(seconds: &serde_json::Value) -> anyhow::Result<i32> {
+    seconds.as_u64()
+        .filter(|&n| n <= 366 * 86400)
+        .map(|n| n as i32)
+        .ok_or_else(|| anyhow::anyhow!("Thời gian không hợp lệ"))
+}
+
+#[test]
+fn history_ttl_validates_before_narrowing() {
+    use serde_json::json;
+    assert_eq!(history_ttl(&json!(0)).unwrap(), 0);
+    assert_eq!(history_ttl(&json!(366 * 86400)).unwrap(), 366 * 86400);
+    for invalid in [json!(null), json!(-1), json!(366 * 86400 + 1), json!(1_u64 << 32)] {
+        assert!(history_ttl(&invalid).is_err());
+    }
 }

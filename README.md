@@ -5,20 +5,20 @@
 <br />
 <br />
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.7_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.7/Sam-AIO_0.2.7_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.8_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
-[![RustSec](https://img.shields.io/badge/cargo_audit-0_advisories-1F7A4D?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](#-mô-hình-bảo-mật)
+[![RustSec](https://img.shields.io/badge/RustSec-Scan_results-1F7A4D?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](#-mô-hình-bảo-mật)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL--3.0-5E8BFF?style=for-the-badge&labelColor=181C23)](LICENSE)
 
 <p><b>🇻🇳 Tiếng Việt</b> &nbsp;|&nbsp; <a href="README.en.md">🇺🇸 English</a></p>
 
-<h3>Một cửa sổ. Sáu nền tảng chat. Không Electron. Không rò rỉ.</h3>
+<h3>Một cửa sổ cho tin nhắn, thư và công cụ trên macOS.</h3>
 
 <p>
-Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 111 công cụ offline<br/>
-— gói gọn trong một app macOS viết bằng <b>Rust</b>, chạy giao thức gốc, mã hóa mọi thứ nằm trên đĩa.
+Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 117 tiện ích<br/>
+Ứng dụng cho Apple Silicon, viết bằng <b>Rust</b> và Tauri.
 </p>
 
 <p>
@@ -33,13 +33,13 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 
 </div>
 
-## Có gì mới trong v0.2.7
+## Có gì mới trong v0.2.8
 
-- **Nhắc tên trong nhóm.** Gõ `@` hoặc bấm nút **@** trên Zalo, Telegram, WhatsApp và Signal. Gõ tên không dấu, rồi chọn thành viên bằng chuột hoặc phím ↑ ↓ và Enter. Zalo hỗ trợ `@all`.
-- **WhatsApp.** Nút **Đồng bộ chat** kiểm tra khoảng trống trong cuộc trò chuyện đang mở và yêu cầu lịch sử 7 ngày gần nhất. Ứng dụng hiển thị thời gian chờ và kết quả. Số tin khôi phục phụ thuộc vào dữ liệu WhatsApp trả về.
-- **Telegram.** Bấm liên kết nhóm công khai hoặc liên kết mời để mở cuộc trò chuyện đã tham gia hoặc xem thông tin trước khi tham gia.
-- **Signal.** Tag giữ đúng ID khi nhiều người trùng tên và khi có emoji trước tên. Có thể nhắc tên trong chú thích tệp và bấm vào tag đã nhận để nhắc lại.
-- **Ảnh và video.** WhatsApp gửi MP4 dưới dạng video. Zalo tránh gửi trùng ảnh khi dán từ clipboard.
+- **Signal** hiển thị tiến độ, MB/s và thời gian còn lại khi gửi tệp. Thời hạn chờ được tính theo tiến độ. Nếu mạng gián đoạn, ứng dụng thử tiếp tục từ vị trí máy chủ xác nhận trong cùng phiên tải. Thoát ứng dụng sẽ kết thúc phiên.
+- **[SamUNC cho Signal](#samunc)** gom các tin liên tiếp của cùng người để trả lời một lần, kiểm tra câu lặp và hỗ trợ cấu hình từng nhóm. Mặc định tắt.
+- **Telegram** hỗ trợ kéo tệp vào khung chat và kiểm tra thời gian tự xóa trước khi gửi yêu cầu. **WhatsApp và Signal** chuyển ghi âm qua tệp riêng, giảm sao chép dữ liệu trong bộ nhớ.
+- **Sam-Tool** đọc đúng số tiền có số 0 ở đầu, kiểm tra giới hạn 18 chữ số và độ dài mật khẩu, xóa nội dung khỏi giao diện khi đóng công cụ.
+- **Bảo mật** giới hạn nguồn gọi lệnh nội bộ trên macOS, lược bỏ chi tiết lỗi thô khỏi log Signal và cập nhật bốn gói Rust có phiên bản bị rút.
 
 | Nền tảng | Giới hạn gửi của Sam-AIO |
 | --- | --- |
@@ -54,8 +54,8 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
   <tr>
     <td align="center" width="25%"><h2>6</h2><sub>nền tảng chat &amp; mail</sub></td>
     <td align="center" width="25%"><h2>4</h2><sub>lõi giao thức thuần Rust</sub></td>
-    <td align="center" width="25%"><h2>111</h2><sub>công cụ chạy offline</sub></td>
-    <td align="center" width="25%"><h2>0</h2><sub>lỗ hổng RustSec đã biết</sub></td>
+    <td align="center" width="25%"><h2>117</h2><sub>tiện ích Sam-Tool</sub></td>
+    <td align="center" width="25%"><h2>482</h2><sub>bài kiểm thử đã qua</sub></td>
   </tr>
 </table>
 
@@ -69,18 +69,18 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h4>🦀 Giao thức gốc, không phải 6 tab trình duyệt</h4>
-      Zalo (<code>zalux</code>), Telegram (<code>grammers</code>), Signal (<code>presage</code>) và WhatsApp (<code>wa-rs</code>) nói chuyện thẳng với máy chủ bằng Rust. Không Chromium nhân sáu, không quạt rú.
+      <h4>🦀 Bốn giao thức gốc</h4>
+      Zalo (<code>zalux</code>), Telegram (<code>grammers</code>), Signal (<code>presage</code>) và WhatsApp (<code>wa-rs</code>) kết nối trực tiếp với máy chủ bằng Rust.
     </td>
     <td width="50%" valign="top">
       <h4>🔐 Khóa từ IPC tới ổ đĩa</h4>
-      Trang web ngoài không chạm được vào app. Mọi lệnh kiểm tra người gọi. CSP chặt. Dữ liệu lúc nghỉ mã hóa bằng <code>SQLCipher</code> / <code>AES-256-GCM</code>, quyền tệp <code>0700/0600</code>.
+      Sam-AIO kiểm tra nguồn gọi IPC, giới hạn quyền truy cập tệp và mã hóa cơ sở dữ liệu bằng <code>SQLCipher</code>.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h4>🎯 Nhanh từng cú click</h4>
-      Chuyển hội thoại <code>O(1)</code>, render một lần bằng <code>DocumentFragment</code>, cache 30 cuộc trò chuyện, tải trước khi rê chuột. Gửi tin Signal không bao giờ chặn vòng nhận tin.
+      Giao diện dùng <code>DocumentFragment</code>, lưu đệm hội thoại và tải trước khi rê chuột. Signal có hàng đợi gửi riêng.
     </td>
     <td width="50%" valign="top">
       <h4>🎨 Obsidian Signal</h4>
@@ -97,18 +97,27 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 | :--- | :--- | :--- |
 | **Zalo** | `zalux-r` · Rust | QR tự xoay vòng · chat 1-1 & nhóm · trả lời trích dẫn · thu hồi / xóa · reaction · sticker / GIF · gửi nhiều tệp · voice E2EE · nhãn phân loại · bình chọn · nhắc hẹn · danh thiếp · VietQR · kho nội dung · ẩn hội thoại bằng PIN |
 | **Telegram** | `grammers` · MTProto | QR + 2FA · Folders · Topics · Poll & Quiz · dịch tin nhắn · chuyển tiếp ẩn nguồn / ẩn chú thích (kiểu Nicegram) · hẹn giờ gửi · Saved Messages & GIFs · Cloud Drafts · Auto-Delete · quản lý phiên · Stories · tìm toàn cục · phát media mã hóa |
-| **Signal** | `presage` + `libsignal` · sidecar | Liên kết QR + chuyển lịch sử · **@tag thành viên nhóm** · biên nhận đã gửi/đã xem · GroupsV2 đầy đủ · poll · sticker · tin thoại · Stories · tự hủy & xem một lần · **gửi không trùng tin** · **tự nối lại khi máy ngủ dậy** |
+| **Signal** | `presage` + `libsignal` · sidecar | Liên kết QR · chuyển lịch sử · @tag · biên nhận · GroupsV2 · bình chọn · sticker · ghi âm · Stories · tin tự hủy và xem một lần · tự kết nối lại · SamUNC |
 | **WhatsApp** | `wa-rs` · Multi-Device | QR Multi-Device · đồng bộ + nhập `.txt`/`.zip` · reaction · sửa & thu hồi · chuyển tiếp · tìm kiếm · voice PTT · poll · tự hủy 24h/7d/90d · ghim / lưu trữ / chưa đọc · chặn · quản lý nhóm |
 | **Messenger** | WebView cô lập | `messenger.com` chạy riêng từng hồ sơ — đủ E2EE, gửi/nhận, ảnh/video, poll; **không có quyền IPC** vào app |
 | **QQ Mail** | `qqmail-cli` | Đọc thư 2 cột ngay trong app, lọc thư mục / chưa đọc / tiêu đề, mã ủy quyền nằm trong macOS Keychain |
 | **Ghi chú** | Rust + `SQLCipher` | Ghi nhanh theo nguồn, ghim, tìm tức thì, mã hóa cục bộ |
 
+<a id="samunc"></a>
+### SamUNC cho Signal
+
+1. Chạy dịch vụ AI cục bộ riêng trên máy. Worker yêu cầu API tương thích OpenAI tại `http://127.0.0.1:18179/v1/chat/completions` và model `huihui-qwen3-8b-v2`. Chỉ dùng dịch vụ bạn tin cậy vì nó nhận nội dung và ngữ cảnh hội thoại.
+2. Trong Signal, chọn **Bật** trên thanh SamUNC. Bot có thể đánh dấu đã đọc và gửi tin hoặc sticker bằng tài khoản của bạn. Khi bật, bot kiểm tra tối đa 10 tin gần nhất của nhóm ưu tiên hoặc hội thoại đầu tiên, kể cả nhóm. Sau đó bot theo dõi chat riêng và các nhóm đã cấu hình.
+3. Trong nhóm, chọn **SamUNC** để đặt chế độ khi được nhắc tên, khi được trả lời, tự động, ưu tiên hoặc tắt. Bạn có thể chỉnh cách trả lời riêng cho các nhóm thường.
+
+**Điều khiển bằng tin nhắn** cần tệp `samunc-control-group` trong hồ sơ Signal, chứa mã nhóm nội bộ `group-` cùng 64 ký tự hex. Tệp được đọc khi worker khởi động. Chỉ tin nhắn văn bản độc lập `on` hoặc `off` từ chính tài khoản của bạn trong nhóm đã chỉ định mới có hiệu lực. Thành viên nhóm thấy tin này. Khi tắt, worker vẫn nghe lệnh nếu ứng dụng đang chạy và Signal có kết nối. Lệnh `off` hủy lượt đang chờ, không thu hồi tin đã gửi. Sau khi thoát, SamUNC mặc định tắt ở lần mở tiếp theo.
+
 <details>
-<summary><b>🧰 Sam-Tool — 111 công cụ offline, 10 nhóm</b></summary>
+<summary><b>🧰 Sam-Tool — 117 tiện ích, 10 nhóm</b></summary>
 
 <br />
 
-Chạy hoàn toàn trên máy (`lopdf`, `image`, `csv`, `zip`, `webp` + TypeScript). Không gửi dữ liệu đi đâu cả — trừ VietQR, có ghi rõ trước khi bấm.
+Phần lớn công cụ xử lý dữ liệu ngay trên máy. VietQR gửi thông tin thanh toán đã nhập tới `img.vietqr.io` để tạo ảnh mã QR.
 
 | Nhóm | Ví dụ |
 | :--- | :--- |
@@ -119,7 +128,8 @@ Chạy hoàn toàn trên máy (`lopdf`, `image`, `csv`, `zip`, `webp` + TypeScri
 | **Lập trình** | Format/minify, Regex, Base64/URL/JWT |
 | **Bảo mật & Tiện ích** | Mật khẩu mạnh, SHA/HMAC, mã QR |
 | **Văn bản** | Đếm từ, so sánh, chuẩn hóa, lọc HTML |
-| **Tính toán & Đổi đơn vị** | Quy đổi, tính nhanh |
+| **Tính toán** | Lãi kép, điểm hòa vốn, thời lượng |
+| **Đổi đơn vị** | Quy đổi đơn vị và nhiệt độ |
 | **Phong thủy & Âm lịch** | Can Chi, Ngũ Hành, Cung Mệnh, hướng hợp tuổi, Kim Lâu – Hoang Ốc – Tam Tai, thần số học, biển số |
 
 </details>
@@ -132,14 +142,13 @@ Sam-AIO chạy cả **trang web của bên thứ ba** (Messenger, ChatGPT, Gemin
 
 | Mối đe dọa | Bị chặn ở đâu |
 | :--- | :--- |
-| Trang web trong app gọi lệnh đọc ghi chú, tài khoản, tin nhắn | **Không có IPC** — capability chỉ cấp cho giao diện gốc `shell`; trang ngoài không có kênh nào vào backend |
-| Lớp trên bị vượt | **Mọi lệnh Tauri (18/18)** kiểm tra người gọi: đúng webview `shell` *và* đang ở origin nội bộ của app |
-| XSS trong khung chat | **CSP chặt**: chỉ script của app, không inline, không iframe/object, kết nối chỉ qua IPC; nội dung tin nhắn luôn render bằng `textContent` |
-| Giao diện bị chiếm rồi gửi `~/.ssh/id_rsa` qua chat | **Cấp quyền theo đường dẫn**: chỉ tệp bạn thật sự kéo-thả hoặc dán (trong 15 phút) mới được đính kèm |
-| Giao diện bị dẫn sang trang khác | `on_navigation` khóa `shell` trong UI đóng gói |
-| User khác trên cùng máy đọc dữ liệu | `umask 077` cho app và mọi worker; dữ liệu cũ tự siết về `0700/0600` khi khởi động |
-| Đánh cắp ổ đĩa / bản sao lưu | `SQLCipher` cho DB chính, WhatsApp, Signal, Zalo (kể cả bản sao lưu cũ); `AES-256-GCM` cho phiên và cache media Telegram |
-| Lỗ hổng trong thư viện | `cargo audit`: **0 advisory** ở cả `src-tauri` và `signal-worker`; `npm audit`: **0** |
+| Trang ngoài gọi lệnh ứng dụng | Tauri cấp quyền cho webview `shell`. Trên macOS, `shell()` kiểm tra nhãn và nguồn `tauri://localhost`. Bản debug cho phép thêm `http://127.0.0.1:1426`. |
+| Nội dung web trong khung chat | CSP chỉ cho chạy script đóng gói, chặn iframe và object. `on_navigation` giới hạn điều hướng của `shell`. |
+| Truy cập tệp đính kèm | Đường dẫn kéo thả hoặc dán có hiệu lực trong 15 phút. |
+| Truy cập từ tài khoản macOS khác | `umask 077` cho ứng dụng và worker, thư mục riêng `0700`, tệp riêng `0600`. |
+| Dữ liệu lưu trên đĩa | SQLCipher cho DB chính, WhatsApp, Signal và Zalo. AES-256-GCM cho phiên và cache media Telegram. |
+
+**Kiểm tra phụ thuộc v0.2.8.** `npm audit` và `cargo audit` báo 0 mục trong nhóm lỗ hổng. RustSec vẫn báo 9 cảnh báo `unsound` của `heapless 0.7.17` trong cây phụ thuộc Signal và 4 thư viện ngừng bảo trì trên hai tệp khóa (`atomic-polyfill`, `bincode`, `chrono`, `proc-macro-error2`).
 
 <details>
 <summary><b>Chi tiết mã hóa lúc nghỉ</b></summary>
@@ -155,7 +164,7 @@ Sam-AIO chạy cả **trang web của bên thứ ba** (Messenger, ChatGPT, Gemin
 | Telegram | Phiên và cache media seekable bằng AES-256-GCM |
 | Tệp tạm (clipboard, ghi âm) | Thư mục `0700`, tệp `0600`, tự dọn |
 
-Dữ liệu nằm ngoài gói ứng dụng (`~/Library/Application Support/com.sam.aio/`, `~/Library/WebKit/com.sam.aio/`). File `.dmg` **không chứa** ghi chú, tin nhắn, tài khoản hay khóa của bất kỳ ai.
+Hồ sơ và dữ liệu tài khoản được lưu riêng ngoài gói ứng dụng trong `~/Library/Application Support/com.sam.aio/` và `~/Library/WebKit/com.sam.aio/`.
 
 </details>
 
@@ -169,19 +178,23 @@ Dữ liệu nằm ngoài gói ứng dụng (`~/Library/Application Support/com.s
 
 - **Frontend tối giản** — chỉ 2 thư viện runtime (`lottie-web` cho sticker, `qrcode`).
 - **Signal là sidecar riêng** — `presage` và SQLCipher của app cần hai bản `libsqlite3-sys` khác nhau, nên Signal chạy ở tiến trình con, nói chuyện qua `stdio` JSON.
-- **Signal worker không chặn** — mọi lệnh có gọi mạng (typing, receipt, reaction, sửa tin, poll, sticker, gửi tin) đi qua một hàng đợi tuần tự có timeout từng lệnh; reconnect và ping chạy nền; mỗi tin mang một `timestamp` cố định để gửi lại không bao giờ tạo bản trùng.
+- **Kết nối Signal** — worker gửi tuần tự, dùng lại timestamp khi thử lại để giảm trùng tin. Sau khi máy thức dậy hoặc luồng nhận đóng, worker thử kết nối lại. Thiết bị bị gỡ liên kết cần quét lại QR.
 
 ---
 
 ## 📦 Cài đặt
 
-1. Tải trực tiếp [**Sam-AIO_0.2.7_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.7/Sam-AIO_0.2.7_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
-2. Mở `.dmg`, kéo **Sam-AIO.app** vào **Applications**.
+1. Tải trực tiếp [**Sam-AIO_0.2.8_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
+2. Thoát Sam-AIO, mở `.dmg` và kéo **Sam-AIO.app** vào **Applications**. Khi nâng cấp, chọn thay thế ứng dụng và giữ nguyên các thư mục dữ liệu.
 
-> [!TIP]
-> Bản ký ad-hoc (chưa notarize) có thể bị Gatekeeper hỏi ở lần mở đầu tiên.
-> **Không cần Terminal:** mở app → **Done** → **System Settings → Privacy & Security** → **Open Anyway** (chỉ một lần).
-> **Hoặc:** `xattr -cr /Applications/Sam-AIO.app`
+> [!NOTE]
+> Bản DMG được ký ad hoc và chưa được Apple công chứng. Chỉ cài từ nguồn bạn tin cậy và đối chiếu SHA-256 trên trang phát hành.
+
+### Thiết lập Telegram
+
+Cả bản DMG và bản tự build đều cần tệp `~/Library/Application Support/Sam-AIO-Developer/api.conf` trên từng máy để dùng Telegram. Từ v0.2.8, ứng dụng đọc thông tin này lúc chạy. Bộ cài không chứa thông tin API Telegram. Nếu đã có tệp hợp lệ, hãy giữ nguyên khi nâng cấp.
+
+Lấy thông tin ứng dụng từ [my.telegram.org/apps](https://my.telegram.org/apps). Tạo thư mục nếu cần, lưu `api_id` ở dòng 1 và `api_hash` ở dòng 2 dưới dạng văn bản thuần. Đặt quyền tệp `0600` rồi mở lại Sam-AIO. Không chia sẻ tệp này.
 
 ---
 
@@ -189,27 +202,21 @@ Dữ liệu nằm ngoài gói ứng dụng (`~/Library/Application Support/com.s
 
 **Cần có:** macOS 12+ · Xcode Command Line Tools · Rust stable (Edition 2024) · Node.js 20+ · `brew install cmake`
 
-<details>
-<summary><b>Tùy chọn: Telegram & QQ Mail</b></summary>
-
-<br />
-
-- **Telegram:** lấy `api_id` + `api_hash` tại [my.telegram.org/apps](https://my.telegram.org/apps), lưu 2 dòng vào `~/Library/Application Support/Sam-AIO-Developer/api.conf` (`chmod 600`). `build.rs` nhúng vào bản build, không bao giờ đưa vào git.
-- **QQ Mail:** đặt `qqmail-cli` tại `~/.local/bin/qqmail-cli`, `build.rs` tự đóng gói thành sidecar.
-
-</details>
+Để dùng Telegram, làm theo [hướng dẫn thiết lập](#thiết-lập-telegram). Để đóng gói QQ Mail, đặt `qqmail-cli` tại `~/.local/bin/qqmail-cli` trước khi build.
 
 ```bash
-npm install
-npm run tauri dev                      # chạy dev
-
-npx tsc --noEmit -p . && npm run build # kiểm tra frontend
-(cd src-tauri && cargo test)           # 48 test backend
-(cd signal-worker && cargo test)       # 16 test Signal
-(cd src-tauri && cargo audit)          # quét lỗ hổng thư viện
-
-npm run tauri build                    # xuất .app + .dmg (LTO + strip)
+npm ci
+npx tsc --noEmit -p . && npm run build
+node --test tests/sam_tools.test.mjs
+(cd src-tauri && cargo test --locked)
+(cd signal-worker && cargo test --locked)
+npm audit
+(cd src-tauri && cargo audit)
+(cd signal-worker && cargo audit)
+npm run tauri build
 ```
+
+**482 bài kiểm thử đã qua** trong đợt kiểm tra v0.2.8, gồm 60 backend, 58 Signal, 13 SamUNC với model cục bộ, 308 Zalo App, 38 Zalo Core và 5 Sam-Tool. Các lệnh mặc định ở trên chỉ chạy một phần. Đợt thử dùng dữ liệu giả và hàng đợi mô phỏng, bỏ qua 8 bài Zalo App cần tài khoản thật.
 
 Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` rồi `npm run tauri build` — Tauri tự ký và notarize.
 
@@ -232,12 +239,13 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 │   ├── zalo_tools.ts       # tiện ích Zalo & album ảnh
 │   ├── telegram_media.ts   # media, sticker Lottie, lightbox
 │   ├── qqmail.ts           # QQ Mail 2 cột
-│   └── sam_tools.ts        # 111 công cụ offline
+│   └── sam_tools.ts        # 117 tiện ích
 ├── signal-worker/          # sidecar Signal (sam-signal)
-│   ├── src/{main,groups,media,transfer}.rs
+│   ├── src/{main,groups,media,transfer,upload}.rs
+│   ├── src/{samunc,samunc_switch,group_ai,banter,vietnamese}.rs
 │   └── vendor/libsignal-service-rs/  # bản vá cooldown 429 theo thành viên nhóm
 └── src-tauri/              # backend Rust (Tauri v2)
-    ├── build.rs            # build sam-signal, nhúng qqmail-cli & cấu hình Telegram
+    ├── build.rs            # build sam-signal, đóng gói qqmail-cli
     ├── capabilities/       # IPC chỉ cho shell UI
     ├── tauri.conf.json     # CSP, bundle, sidecar
     ├── zalux/              # giao thức Zalo (derived from zalux-r)
@@ -256,6 +264,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
+| **0.2.8** | Tải tệp Signal có tiến độ và tiếp tục khi mạng gián đoạn, SamUNC tùy chọn, kéo thả Telegram, cải thiện ghi âm, Sam-Tool và kiểm tra quyền IPC. |
 | **0.2.7** | Gợi ý @ trong nhóm trên bốn nền tảng, đồng bộ WhatsApp, mở liên kết Telegram và sửa lỗi gửi ảnh, video. |
 | **0.2.6** | Signal tải song song hai tệp, tự kết nối lại và giải phóng DB khi app thoát đột ngột. Cập nhật giao diện chat và Sam-Tool. |
 | **0.2.5** | Bổ sung **cooldown HTTP 429 theo từng thành viên nhóm** ngay trong `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, tuân thủ `Retry-After` `PT600S`, bỏ qua thành viên đang cooldown mà không spam `get_pre_key` hay làm kẹt nhóm) · dừng retry mù 500ms khi dính `RateLimitExceeded` |

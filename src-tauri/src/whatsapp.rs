@@ -1282,7 +1282,7 @@ mod tests {
         let mut msg = wa::Message::default();
         let mut img = wa::message::ImageMessage::default();
         img.caption = Some("thử ảnh".into());
-        img.media_key = Some(vec![1; 32].into());
+        img.media_key = Some(vec![1; 32]);
         msg.image_message = Some(img.clone()).into();
         insert(&db, sample("a"), true)?;
         attachments::store(&db, "1@g.us", "a", &msg)?;

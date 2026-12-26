@@ -61,23 +61,6 @@ fn main() {
                 let _ = fs::set_permissions(&qq_dest, fs::Permissions::from_mode(0o755));
             }
         }
-        // Embed Telegram app credentials at compile time without committing them to source.
-        let tg_conf = home.join("Library/Application Support/Sam-AIO-Developer/api.conf");
-        println!("cargo:rerun-if-changed={}", tg_conf.display());
-        if let Ok(raw) = fs::read_to_string(&tg_conf) {
-            let mut lines = raw.lines();
-            if let (Some(id), Some(hash)) = (lines.next(), lines.next()) {
-                let id = id.trim();
-                let hash = hash.trim();
-                if id.parse::<i32>().is_ok_and(|v| v > 0)
-                    && hash.len() == 32
-                    && hash.bytes().all(|b| b.is_ascii_hexdigit())
-                {
-                    println!("cargo:rustc-env=SAM_TG_API_ID={id}");
-                    println!("cargo:rustc-env=SAM_TG_API_HASH={hash}");
-                }
-            }
-        }
     }
     tauri_build::build()
 }

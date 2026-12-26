@@ -198,7 +198,6 @@ fn imported_message(item: Item) -> Option<(DataMessage, Hashes)> {
             sticker_id: Some(s.id),
             emoji: s.emoji,
             data: ptr,
-            ..Default::default()
         });
     } else {
         let standard = item.standard?;
@@ -502,7 +501,6 @@ mod tests {
                             text: Some(Text {
                                 body: format!("Tin {sent}"),
                             }),
-                            ..Default::default()
                         }),
                     }),
                     ..Default::default()

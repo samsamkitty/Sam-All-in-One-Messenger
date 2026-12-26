@@ -79,6 +79,9 @@ mod tests {
         let url = format!("http://{}/", socket.local_addr().unwrap());
         let req = reqwest::Client::builder()
             .no_proxy()
+            // A bound, non-listening socket can stall on macOS. Keep the connect
+            // deadline shorter than the request deadline, as in post_text.
+            .connect_timeout(Duration::from_millis(350))
             .timeout(Duration::from_secs(3))
             .build()
             .unwrap()

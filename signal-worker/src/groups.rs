@@ -250,20 +250,19 @@ pub async fn add_members(
         let Some(sid) = ServiceId::parse_from_service_id_string(raw) else {
             continue;
         };
-        if let ServiceId::Aci(aci) = sid {
-            if let Ok(Some(pk)) = client.store().profile_key(&sid).await
-                && let Ok(cred) = profile_credential(&mut ws, aci, pk, &params).await
-            {
-                actions
-                    .add_members
-                    .push(gops.build_add_member_action_with_credential(
-                        &cred,
-                        Role::Default,
-                        &params,
-                    ));
-                added += 1;
-                continue;
-            }
+        if let ServiceId::Aci(aci) = sid
+            && let Ok(Some(pk)) = client.store().profile_key(&sid).await
+            && let Ok(cred) = profile_credential(&mut ws, aci, pk, &params).await
+        {
+            actions
+                .add_members
+                .push(gops.build_add_member_action_with_credential(
+                    &cred,
+                    Role::Default,
+                    &params,
+                ));
+            added += 1;
+            continue;
         }
         if let Ok(pending) = gops.build_add_pending_member_action(
             sid,

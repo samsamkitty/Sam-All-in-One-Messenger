@@ -93,20 +93,22 @@ impl PushService {
                 rustls::crypto::aws_lc_rs::default_provider().install_default();
         }
 
-        let build_client = |seconds| reqwest::ClientBuilder::new()
-            .tls_certs_only(cfg.certificate_authorities.iter().map(|ca| {
-                reqwest::Certificate::from_pem(ca.as_bytes()).unwrap()
-            }))
-            .connect_timeout(Duration::from_secs(10))
-            .read_timeout(Duration::from_secs(seconds))
-            .user_agent(user_agent.as_ref())
-            .http1_only()
+        let build_client = || {
+            reqwest::ClientBuilder::new()
+                .tls_certs_only(cfg.certificate_authorities.iter().map(|ca| {
+                    reqwest::Certificate::from_pem(ca.as_bytes()).unwrap()
+                }))
+                .connect_timeout(Duration::from_secs(10))
+                .user_agent(user_agent.as_ref())
+                .http1_only()
+        };
+        let client = build_client()
+            .read_timeout(Duration::from_secs(65))
             .build()
             .unwrap();
-
-        // The read timer also runs while the request body is still being sent.
-        let client = build_client(65);
-        let upload_client = build_client(240);
+        // A read timeout would also run during an active request body upload.
+        // The CDN transfer watches body progress and the final response instead.
+        let upload_client = build_client().build().unwrap();
         Self {
             upload_client,
             servers: env,

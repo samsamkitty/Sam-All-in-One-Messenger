@@ -1,3 +1,8 @@
+mod group_ai;
+mod samunc;
+mod samunc_switch;
+mod banter;
+mod vietnamese;
 mod groups;
 mod media;
 mod transfer;
@@ -72,7 +77,7 @@ fn slept(wall: Duration, mono: Duration) -> bool {
 }
 fn op_limit(op: &str) -> Duration {
     Duration::from_secs(match op {
-        "file" => 900,
+        "file" => 180, // idle watchdog, reset by each upload event
         "signalSendSticker" => 90,
         "send" => 60,
         "typing" | "receipt" => 8,
@@ -122,9 +127,152 @@ fn user_text(e: &anyhow::Error, fallback: &str) -> String {
         .unwrap_or_else(|| fallback.to_owned())
 }
 
+async fn upload_one(
+    client: Client,
+    seq: Value,
+    i: usize,
+    total: usize,
+    path: PathBuf,
+    voice_note: bool,
+    activity: std::sync::Arc<tokio::sync::Notify>,
+) -> Result<(usize, presage::proto::AttachmentPointer)> {
+    use presage::libsignal_service::push_service::{UploadEvent, with_upload_progress};
+    let start = std::time::Instant::now();
+    let name = path
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "tệp".into());
+    emit(
+        "signalUpload",
+        json!({"seq":seq,"index":i+1,"total":total,"name":name}),
+    );
+    let unreadable = || user(format!("Không đọc được {name}"));
+    let len = tokio::fs::metadata(&path)
+        .await
+        .map_err(|_| unreadable())?
+        .len();
+    if len == 0 || len > MAX_UPLOAD {
+        return Err(user(format!(
+            "{name}: Signal chỉ gửi tệp từ 1 byte đến 100 MiB"
+        )));
+    }
+    let mut bytes = Vec::with_capacity((len + len / 20 + 640) as usize);
+    tokio::fs::File::open(&path)
+        .await
+        .map_err(|_| unreadable())?
+        .take(len + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|_| unreadable())?;
+    ensure!(bytes.len() as u64 == len, "Tệp đã thay đổi trong lúc đọc");
+    let read = std::time::Instant::now();
+    diag!(
+        "upload seq={seq} index={} stage=read bytes={len} ms={}",
+        i + 1,
+        start.elapsed().as_millis()
+    );
+    let mime = mime_guess::from_path(&path)
+        .first_or_octet_stream()
+        .to_string();
+    let voice = voice_note && mime.starts_with("audio/");
+    let file = if voice {
+        media::Prepared {
+            bytes,
+            mime,
+            name: name.clone(),
+            size: None,
+        }
+    } else {
+        let original = name.clone();
+        tokio::task::spawn_blocking(move || media::prepare(bytes, mime, original)).await?
+    };
+    let index = i + 1;
+    diag!(
+        "upload seq={seq} index={index} stage=prepare ms={}",
+        read.elapsed().as_millis()
+    );
+    let spec = AttachmentSpec {
+        content_type: file.mime,
+        length: file.bytes.len(),
+        file_name: Some(file.name),
+        voice_note: voice.then_some(true),
+        width: file.size.map(|s| s.0),
+        height: file.size.map(|s| s.1),
+        ..Default::default()
+    };
+    let report_seq = seq.clone();
+    let meter = std::sync::Mutex::new(upload::Meter::default());
+    let report = move |event| {
+        activity.notify_one();
+        let seq = &report_seq;
+        let mut meter = meter.lock().unwrap();
+        match event {
+            UploadEvent::Stage(stage, duration) => {
+                diag!(
+                    "upload seq={seq} index={index} stage={stage} ms={}",
+                    duration.as_millis()
+                );
+            }
+            UploadEvent::Attempt(n) => {
+                meter.attempt = n;
+                emit(
+                    "signalUpload",
+                    json!({"seq":seq,"index":index,"attempt":n,"connecting":true}),
+                );
+            }
+            UploadEvent::Retry(n, cause, status, wait) => {
+                emit(
+                    "signalUpload",
+                    json!({"seq":seq,"index":index,"waiting":wait}),
+                );
+                diag!(
+                    "upload seq={seq} index={index} attempt={n} cause={cause} status={status:?} retry_after_s={wait}"
+                );
+            }
+            UploadEvent::Offset(bytes, size) => {
+                diag!(
+                    "upload seq={seq} index={index} attempt={} offset={bytes} size={size}",
+                    meter.attempt
+                );
+                meter.reset(bytes);
+                emit(
+                    "signalUpload",
+                    json!({"seq":seq,"index":index,"attempt":meter.attempt,"bytes":bytes,"size":size}),
+                );
+            }
+            UploadEvent::Progress(bytes, size) => {
+                let rate = meter.sample(bytes);
+                emit(
+                    "signalUpload",
+                    json!({"seq":seq,"index":index,"attempt":meter.attempt,"bytes":bytes,"size":size,"bps":rate}),
+                );
+            }
+        }
+    };
+    let result: Result<_> = with_upload_progress(report, async move {
+        Ok(client.upload_attachment(spec, file.bytes).await??)
+    })
+    .await;
+    let pointer = result.map_err(|e| upload::failure(&e, index))?;
+    diag!(
+        "upload seq={seq} index={index} stage=uploaded ms={}",
+        start.elapsed().as_millis()
+    );
+    emit(
+        "signalUpload",
+        json!({"seq":seq,"index":index,"uploaded":true}),
+    );
+    Ok((i, pointer))
+}
+
 /// Text and attachment sends. Runs on the outbound queue so uploads never
 /// stall message reception or other commands.
-async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
+async fn outbound(
+    m: &mut Client,
+    t: &Thread,
+    q: &Value,
+    activity: std::sync::Arc<tokio::sync::Notify>,
+) -> Result<()> {
     let detail = &q["detail"];
     let ts = send_ts(detail, now());
     let mut d = DataMessage {
@@ -133,6 +281,11 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
     };
     apply_options(&mut d, detail);
     d.quote = quote(m, t, detail).await;
+    if q["groupRevision"].is_number() {
+        let quote = d.quote.as_ref().context("Thiếu tin gốc")?;
+        ensure!(quote.author_aci.as_deref() == detail["replyAuthor"].as_str()
+            && quote.id == detail["replyTs"].as_u64() && quote.text.is_some(), "Tin gốc đã thay đổi");
+    }
     let caption = q["text"].as_str().filter(|s| !s.trim().is_empty());
     if let Some(body) = caption {
         d.body_ranges = mention_ranges(body, &detail["mentions"]);
@@ -157,88 +310,17 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
         return Err(user(format!("Chọn từ 1 đến {MAX_FILES} tệp")));
     }
     let total = paths.len();
-    let mut prepared = Vec::with_capacity(total);
-    for (i, path) in paths.iter().enumerate() {
-        let name = path
-            .file_name()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "tệp".into());
-        emit(
-            "signalUpload",
-            json!({"seq":q["seq"],"index":i+1,"total":total,"name":name}),
-        );
-        let unreadable = || user(format!("Không đọc được {name}"));
-        let len = tokio::fs::metadata(path)
-            .await
-            .map_err(|_| unreadable())?
-            .len();
-        if len == 0 || len > MAX_UPLOAD {
-            return Err(user(format!(
-                "{name}: Signal chỉ gửi tệp từ 1 byte đến 100 MiB"
-            )));
-        }
-        let bytes = tokio::fs::read(path).await.map_err(|_| unreadable())?;
-        let mime = mime_guess::from_path(path)
-            .first_or_octet_stream()
-            .to_string();
-        let voice = detail["voice"].as_bool().unwrap_or(false) && mime.starts_with("audio/");
-        let file = if voice {
-            media::Prepared {
-                bytes,
-                mime,
-                name: name.clone(),
-                size: None,
-            }
-        } else {
-            let original = name.clone();
-            tokio::task::spawn_blocking(move || media::prepare(bytes, mime, original)).await?
-        };
-        prepared.push((i, file, voice));
-    }
-
-    // Encrypt/upload at most two files concurrently. This removes the old
-    // per-file network idle time without creating a burst large enough to
-    // trigger Signal's CDN throttling. Results are restored to UI order.
-    let seq = q["seq"].clone();
-    let mut uploaded = stream::iter(prepared.into_iter().map(|(index, file, voice)| {
-        let client = m.clone();
-        let seq = seq.clone();
-        async move {
-            let mut attempt = 0;
-            let pointer = upload::retry(|| {
-                attempt += 1;
-                let n = attempt;
-                let seq = seq.clone();
-                let bytes = file.bytes.clone();
-                let client = client.clone();
-                let report = move |bytes: u64, size: u64| {
-                    emit(
-                        "signalUpload",
-                        json!({"seq":seq,"index":index+1,"attempt":n,"bytes":bytes,"size":size}),
-                    );
-                };
-                report(0, 0);
-                let spec = AttachmentSpec {
-                    content_type: file.mime.clone(),
-                    length: file.bytes.len(),
-                    file_name: Some(file.name.clone()),
-                    voice_note: voice.then_some(true),
-                    width: file.size.map(|s| s.0),
-                    height: file.size.map(|s| s.1),
-                    ..Default::default()
-                };
-                presage::libsignal_service::push_service::with_upload_progress(report, async move {
-                    let request = client.upload_attachment(spec, bytes);
-                    Ok(request.await??)
-                })
-            })
-            .await?;
-            emit(
-                "signalUpload",
-                json!({"seq":seq,"index":index+1,"uploaded":true}),
-            );
-            Ok::<_, anyhow::Error>((index, pointer))
-        }
+    let batch = std::time::Instant::now();
+    let mut uploaded = stream::iter(paths.into_iter().enumerate().map(|(i, path)| {
+        upload_one(
+            m.clone(),
+            q["seq"].clone(),
+            i,
+            total,
+            path,
+            detail["voice"] == true,
+            activity.clone(),
+        )
     }))
     .buffer_unordered(UPLOAD_CONCURRENCY)
     .collect::<Vec<_>>()
@@ -248,7 +330,16 @@ async fn outbound(m: &mut Client, t: &Thread, q: &Value) -> Result<()> {
     uploaded.sort_by_key(|(index, _)| *index);
     d.attachments
         .extend(uploaded.into_iter().map(|(_, pointer)| pointer));
-    deliver_with_retry(m, t, d, ts).await
+    let ack = std::time::Instant::now();
+    let result = deliver_with_retry(m, t, d, ts).await;
+    diag!(
+        "upload seq={} stage=deliver ms={} batch_ms={} ok={}",
+        q["seq"],
+        ack.elapsed().as_millis(),
+        batch.elapsed().as_millis(),
+        result.is_ok()
+    );
+    result
 }
 
 /// Two bounded attempts with the same timestamp. Anything still unknown is
@@ -258,7 +349,7 @@ async fn deliver_with_retry(m: &mut Client, t: &Thread, d: DataMessage, ts: u64)
     match tokio::time::timeout(attempt, deliver(m, t, d.clone(), ts)).await {
         Ok(Ok(())) => return Ok(()),
         Ok(Err(e)) => {
-            diag!("deliver attempt 1 failed: {e:?}");
+            diag!("deliver attempt 1 failed: {}", upload::diagnostic(&e));
             // Never hammer Signal's 429 rate limit again 500ms later.
             if format!("{e:?}").contains("RateLimitExceeded") {
                 return Err(user(
@@ -272,7 +363,7 @@ async fn deliver_with_retry(m: &mut Client, t: &Thread, d: DataMessage, ts: u64)
     match tokio::time::timeout(attempt, deliver(m, t, d, ts)).await {
         Ok(Ok(())) => Ok(()),
         Ok(Err(e)) => {
-            diag!("deliver attempt 2 failed: {e:?}");
+            diag!("deliver attempt 2 failed: {}", upload::diagnostic(&e));
             Err(user(UNCONFIRMED))
         }
         Err(_) => {
@@ -528,6 +619,12 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
                 ..Default::default()
             };
             apply_options(&mut d, detail);
+            d.quote = quote(m,t,detail).await;
+            // A newer message can arrive while the sticker is downloading/uploading.
+            if q["samunc"].is_number() && let Some(target) = q["scanTs"].as_u64() {
+                ensure!(samunc::still_current(m.store(), t, target, (q["priority"]==true).then_some(me)).await?,
+                    "SamUNC: tin mới đến trong lúc tải sticker, bỏ lượt cũ");
+            }
             deliver_with_retry(m, t, d, ts).await?;
         }
         _ => bail!("Lệnh Signal không hợp lệ"),
@@ -599,7 +696,7 @@ async fn send_group_body(
     match m.send_message_to_group(g, body.clone(), ts).await {
         Ok(_) => Ok(()),
         Err(presage::Error::MessageSenderError(err)) if is_partial_group_member_error(&err) => {
-            diag!("group partial send failure (saved locally): {err:?}");
+            diag!("group partial send failure (saved locally)");
             if let MessageSenderError::UntrustedIdentity { address } = &*err {
                 let _ = m.clear_sessions(address).await;
             }
@@ -973,7 +1070,8 @@ impl Inbox {
         let mut unread = HashMap::new();
         let mut latest_ts: HashMap<String, i64> = HashMap::new();
         // Include conversations from senders outside the phone's address book.
-        let rows: Vec<(Option<uuid::Uuid>, Option<Vec<u8>>, i64, i64)> = sqlx::query_as(
+        type ThreadSummary = (Option<uuid::Uuid>, Option<Vec<u8>>, i64, i64);
+        let rows: Vec<ThreadSummary> = sqlx::query_as(
             "SELECT t.recipient_id,t.group_master_key,
              (SELECT count(*) FROM thread_messages m WHERE m.thread_id=t.id AND m.ts>coalesce(r.ts,0) AND m.sender_service_id<>? AND NOT EXISTS (SELECT 1 FROM sam_edits e WHERE e.thread_id=m.thread_id AND e.ts=m.ts)),
              coalesce((SELECT max(m.ts) FROM thread_messages m WHERE m.thread_id=t.id), 0)
@@ -1079,15 +1177,14 @@ impl Inbox {
                     {
                         unpins.insert(ts);
                     }
-                    if let Some(r) = d.reaction.as_ref() {
-                        if let (Some(ts), Some(emoji)) = (r.target_sent_timestamp, r.emoji.clone())
-                        {
-                            reactions.entry(ts).or_default().push((
-                                emoji,
-                                c.metadata.sender.service_id_string(),
-                                r.remove.unwrap_or(false),
-                            ));
-                        }
+                    if let Some(r) = d.reaction.as_ref()
+                        && let (Some(ts), Some(emoji)) = (r.target_sent_timestamp, &r.emoji)
+                    {
+                        reactions.entry(ts).or_default().push((
+                            emoji.clone(),
+                            c.metadata.sender.service_id_string(),
+                            r.remove.unwrap_or(false),
+                        ));
                     }
                     if let Some(v) = d.poll_vote.as_ref()
                         && let Some(target) = v.target_sent_timestamp
@@ -1255,12 +1352,12 @@ impl Inbox {
                 scanned += 1;
                 progress = true;
                 cursor = cursor.min(row_time(&c));
-                if let Some(body) = named_text(&c, &self.names, &self.me) {
-                    if body.to_lowercase().contains(&needle) {
-                        out.push(json!({"ts": c.timestamp(), "text": body}));
-                        if out.len() >= 100 {
-                            break;
-                        }
+                if let Some(body) = named_text(&c, &self.names, &self.me)
+                    && body.to_lowercase().contains(&needle)
+                {
+                    out.push(json!({"ts": c.timestamp(), "text": body}));
+                    if out.len() >= 100 {
+                        break;
                     }
                 }
             }
@@ -1654,7 +1751,7 @@ async fn next_item(s: &mut Option<tokio::sync::mpsc::Receiver<Received>>) -> Opt
 async fn database(path: &Path, password: &str) -> Result<(SqliteStore, SqlitePool)> {
     use sqlx::sqlite::{SqliteJournalMode, SqliteSynchronous};
     let options = SqliteConnectOptions::new()
-        .filename(&path)
+        .filename(path)
         .create_if_missing(true)
         .foreign_keys(true)
         .journal_mode(SqliteJournalMode::Wal)
@@ -1861,7 +1958,7 @@ async fn run() -> Result<()> {
                         .context(UserMsg(SESSION_FAILED.into()))?;
                 }
                 Ok(Err(e)) => {
-                    diag!("link failed: {e:#}");
+                    diag!("link failed: {}", upload::diagnostic(&e));
                     emit("qr", json!({"state":"error"}))
                 }
                 Err(_) => emit("qr", json!({"state":"expired"})),
@@ -1881,7 +1978,7 @@ async fn run() -> Result<()> {
                 Ok(Ok(n)) => format!("Đã nhập {n} tin nhắn Signal."),
                 r => {
                     match r {
-                        Ok(Err(e)) => diag!("history transfer failed: {e:#}"),
+                        Ok(Err(e)) => diag!("history transfer failed: {}", upload::diagnostic(&e)),
                         _ => diag!("history transfer timed out"),
                     }
                     "Không nhận được lịch sử Signal. Hãy giữ điện thoại kết nối và chọn chuyển lịch sử khi liên kết profile mới.".into()
@@ -1903,33 +2000,92 @@ async fn run() -> Result<()> {
     // Network commands run one at a time, in order, beside the receive loop.
     let (out_tx, mut out_rx) =
         tokio::sync::mpsc::unbounded_channel::<(Thread, Value, tokio::time::Instant)>();
+    let (local_call_tx,mut local_call_rx)=tokio::sync::mpsc::unbounded_channel();
+    let group_ai = group_ai::Shared::default();
+    group_ai.borrow_mut().pause(true);
+    vietnamese::init(&dir);
+    let auto_marker = dir.join("samunc-last-auto");
+    if let Some(ts) = std::fs::read_to_string(&auto_marker).ok().and_then(|v|v.trim().parse().ok()) {
+        samunc::mark_auto(ts);
+    }
+    let bot = samunc::Shared::default();
+    let control_switch=samunc_switch::Control::open(&dir);
     {
+        let control_switch=control_switch.clone();
+        let group_ai = group_ai.clone();
+        let bot = bot.clone();
         let mut m = client.clone();
         tokio::task::spawn_local(async move {
-            while let Some((t, q, queued)) = out_rx.recv().await {
+            while let Some((t, mut q, queued)) = out_rx.recv().await {
+                if q["samunc"].is_number() || q["groupRevision"].is_number() {
+                    samunc::prepare_sticker(&m,&t,&mut q).await;
+                }
+                if let (Some(ts),Some(rev))=(q["scanTs"].as_u64(),q["samunc"].as_u64())
+                    && !samunc::still_current(m.store(),&t,ts,(q["priority"]==true).then_some(me)).await.unwrap_or(false) {
+                    if let Some(dm)=bot.borrow_mut().get(&t) {dm.skip(rev,"Hội thoại đã thay đổi · dừng lượt cũ");}
+                    continue;
+                }
+                if q["groupRevision"].is_number() {
+                    if !group_ai.borrow_mut().take(&t, &q, queued.elapsed()) { continue; }
+                    let ts=now();
+                    q["detail"]["ts"]=json!(ts);
+                    group_ai.borrow_mut().mark_generated(&t,me,ts);
+                }
+                if q["priority"]==true && q["samunc"].is_number() { q["detail"]["ts"]=json!(now()); }
+                let manual = q["op"]=="send" && q["samunc"].is_null() && q["groupRevision"].is_null();
                 let op = q["op"].as_str().unwrap_or("");
+                if let Some(rev) = q["samunc"].as_u64() {
+                    let mut chats = bot.borrow_mut();
+                    let Some(dm) = chats.get(&t) else { continue };
+                    if q["text"].is_null() {
+                        dm.skip(rev, q["status"].as_str().unwrap_or_default());
+                        continue;
+                    }
+                    if !dm.take_send(&t, rev, queued.elapsed()) { continue; }
+                    if q["priority"]==true && let Some(ts)=q["detail"]["ts"].as_u64() {
+                        samunc::mark_auto(ts);
+                        if std::fs::write(&auto_marker,ts.to_string()).is_err() {
+                            diag!("samunc priority: cannot persist send timestamp");
+                        }
+                    }
+                }
                 // A typing hint stuck behind an upload is stale; drop it.
                 if op == "typing" && queued.elapsed() > Duration::from_secs(4) {
                     continue;
                 }
                 let sending = matches!(op, "send" | "file");
+                let activity = std::sync::Arc::new(tokio::sync::Notify::new());
                 let job = async {
                     if sending {
-                        outbound(&mut m, &t, &q).await
+                        outbound(&mut m, &t, &q, activity.clone()).await
                     } else {
                         control(&mut m, me, &t, &q).await
                     }
                 };
-                let res = tokio::time::timeout(op_limit(op), job).await;
+                let res = upload::while_active(op_limit(op), &activity, job).await;
+                if q["groupRevision"].is_number() {
+                    group_ai.borrow().result(&t, matches!(&res, Ok(Ok(()))));
+                }
+                if q["samunc"].is_number() && let Some(dm) = bot.borrow_mut().get(&t) {
+                    dm.status(if matches!(&res, Ok(Ok(()))) && op=="signalSendSticker" { "Đã gửi sticker" } else if matches!(&res, Ok(Ok(()))) { "Đã trả lời" } else { "Chưa xác nhận gửi" });
+                }
                 if !matches!(op, "typing" | "receipt") {
                     match &res {
-                        Ok(Err(e)) => diag!("{op} failed: {e:#}"),
+                        Ok(Err(e)) => diag!("{op} failed: {}", upload::diagnostic(e)),
                         Err(_) => diag!("{op} timed out"),
                         Ok(Ok(())) => {}
                     }
                 }
                 match res {
                     Ok(Ok(())) => {
+                        if manual && let Some(ts)=q["detail"]["ts"].as_u64() {
+                            vietnamese::manual(ts);
+                        }
+                        if let Some(cmd)=control_switch.local(&t,&q){
+                            control_switch.apply(cmd,&bot,&group_ai);
+                        } else if let Some(ts) = group_ai.borrow().local_call(&t,&q) {
+                            let _ = local_call_tx.send((t.clone(),ts));
+                        }
                         reply(&q, Value::Null);
                         if !matches!(op, "typing" | "receipt") {
                             emit("changed", Value::Null);
@@ -1969,7 +2125,7 @@ async fn run() -> Result<()> {
         match tokio::time::timeout(Duration::from_secs(20), client.receive_messages()).await {
             Ok(Ok(s)) => Some(receive_events(s.boxed_local())),
             Ok(Err(e)) if is_unlinked_error(&format!("{e:?}")) => {
-                diag!("connect rejected: {e:?}");
+                diag!("connect rejected: checking device link");
                 if matches!(
                     tokio::time::timeout(Duration::from_secs(8), client.whoami()).await,
                     Ok(Err(w)) if is_unlinked_error(&format!("{w:?}"))
@@ -1983,7 +2139,7 @@ async fn run() -> Result<()> {
             }
             res => {
                 match res {
-                    Ok(Err(e)) => diag!("connect failed: {e:?}"),
+                    Ok(Err(e)) => diag!("connect failed: {}", upload::diagnostic(&e.into())),
                     _ => diag!("connect timed out"),
                 }
                 reconnect_now = true;
@@ -2004,13 +2160,16 @@ async fn run() -> Result<()> {
                     let _ = expired_tx.try_send(());
                 }
                 Ok(false) => {}
-                Err(e) => diag!("purge failed: {e:#}"),
+                Err(e) => diag!("purge failed: {}", upload::diagnostic(&e)),
             }
         }
     });
     // Coalesce bursts during initial backlog sync (75ms, matching Signal Desktop's MessageReceiver batcher).
     let mut flush = tokio::time::interval(Duration::from_millis(75));
     flush.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut priority_tick = tokio::time::interval(Duration::from_secs(2));
+    priority_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut watched = None;
     let mut health = tokio::time::interval(Duration::from_secs(15));
     health.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut last_wall = SystemTime::now();
@@ -2023,6 +2182,18 @@ async fn run() -> Result<()> {
     let mut dirty = false;
     let mut synced = false;
     emit("ready", Value::Null);
+    let priority_file = dir.join("samunc-priority");
+    let saved_priority = std::fs::read_to_string(&priority_file).ok()
+        .filter(|id| id.strip_prefix("group-").is_some_and(|h| h.len()==64 && h.bytes().all(|v| v.is_ascii_hexdigit())));
+    bot.borrow_mut().select_priority(saved_priority);
+    // Consume a profile-scoped, one-launch request. Never resume automatically after exit.
+    let once = dir.join("samunc-all.once");
+    if let Ok(request) = std::fs::read_to_string(&once)
+        && std::fs::remove_file(&once).is_ok()
+        && !unlinked && request.trim().parse::<u64>().is_ok_and(|ts| now().abs_diff(ts) < 60_000)
+    {
+        control_switch.ui(true, &bot, &group_ai);
+    }
     if unlinked {
         emit("warning", json!(UNLINKED_WARN));
         emit("signalHistory", json!(UNLINKED_BAR));
@@ -2031,6 +2202,8 @@ async fn run() -> Result<()> {
     }
     loop {
         if std::mem::take(&mut reconnect_now) && !reconnecting && !unlinked {
+            bot.borrow_mut().cancel();
+            group_ai.borrow_mut().cancel_all();
             // Drop the dead socket, open a fresh one off the loop so commands keep flowing.
             stream = None;
             reconnecting = true;
@@ -2048,7 +2221,7 @@ async fn run() -> Result<()> {
                             return;
                         }
                         Ok(Err(e)) if is_unlinked_error(&format!("{e:?}")) => {
-                            diag!("reconnect rejected: {e:?}");
+                            diag!("reconnect rejected: checking device link");
                             if matches!(
                                 tokio::time::timeout(Duration::from_secs(8), c.whoami()).await,
                                 Ok(Err(w)) if is_unlinked_error(&format!("{w:?}"))
@@ -2058,7 +2231,7 @@ async fn run() -> Result<()> {
                                 return;
                             }
                         }
-                        Ok(Err(e)) => diag!("reconnect failed: {e:?}"),
+                        Ok(Err(e)) => diag!("reconnect failed: {}", upload::diagnostic(&e.into())),
                         Err(_) => diag!("reconnect timed out"),
                     }
                     tokio::time::sleep(Duration::from_secs(wait)).await;
@@ -2066,7 +2239,41 @@ async fn run() -> Result<()> {
                 }
             });
         }
+        if synced && !unlinked && !reconnecting && bot.borrow_mut().scan_due() {
+            let priority = bot.borrow().priority().map(str::to_owned);
+            let scan = if let Some(id) = priority {
+                diag!("samunc priority: scan");
+                async {
+                    inbox.list(client.store()).await?;
+                    let t = inbox.peers.get(&id).context("Missing priority group")?.clone();
+                    samunc::history_for(&inbox,client.store(),t,true).await
+                }.await
+            } else {samunc::first_chat(&mut inbox,client.store()).await};
+            match scan {
+                Ok(Some(scan)) => {
+                    let t = scan.thread.clone();
+                    let ts = scan.ts;
+                    if bot.borrow_mut().resume(scan,out_tx.clone()) {
+                        diag!("samunc dm: first chat queued");
+                        if inbox.read(&t).await.is_ok() {
+                            dirty = true;
+                            let _ = out_tx.send((t,json!({"op":"receipt","detail":{"ts":ts}}),tokio::time::Instant::now()));
+                        }
+                    }
+                }
+                Ok(None) => diag!("samunc dm: no pending first chat"),
+                Err(_) => samunc::scan_status("Không đọc được lịch sử chat"),
+            }
+        }
         tokio::select! {
+        Some((t,ts))=local_call_rx.recv()=>{
+            match client.store().message(&t,ts).await {
+                Ok(Some(c)) if c.metadata.sender==me || matches!(c.body,ContentBody::SynchronizeMessage(_))=>{
+                    group_ai.borrow_mut().incoming(&c,&inbox);
+                }
+                _=>diag!("SamUNC: local message not found after send"),
+            }
+        },
         Some(res)=stream_rx.recv()=>{
             reconnecting = false;
             match res {
@@ -2102,7 +2309,26 @@ async fn run() -> Result<()> {
             inbox.summaries.clear();
             emit("expiredMessages",Value::Null);
         },
-        _=flush.tick()=>{if std::mem::take(&mut dirty) {emit("changed",Value::Null);}},
+        _=flush.tick()=>{
+            if std::mem::take(&mut dirty) {emit("changed",Value::Null);}
+            group_ai.borrow_mut().tick(&inbox,client.store(),&out_tx);
+        },
+        _=priority_tick.tick(), if synced && !unlinked && !reconnecting=>{
+            let id=bot.borrow().priority().map(str::to_owned);
+            if let Some(Thread::Group(g))=id.as_ref().and_then(|k|inbox.peers.get(k)).cloned() {
+                if let Ok(ts)=samunc::latest_incoming(&inbox,&g).await
+                    && watched.is_none_or(|(old,last)|old!=g || ts>last) {
+                    let t=Thread::Group(g);
+                    if let Ok(scan)=samunc::history_for(&inbox,client.store(),t.clone(),true).await {
+                        watched=Some((g,ts));
+                        if let Some(scan)=scan && bot.borrow_mut().resume(scan,out_tx.clone()) {
+                            diag!("samunc priority: recovered pending message");
+                            if inbox.read(&t).await.is_ok(){dirty=true;}
+                        }
+                    }
+                }
+            } else {watched=None;}
+        },
         _=health.tick()=>{
             let wall = SystemTime::now();
             let woke = slept(wall.duration_since(last_wall).unwrap_or_default(), last_mono.elapsed());
@@ -2126,6 +2352,48 @@ async fn run() -> Result<()> {
         item=next_item(&mut stream)=>match item{
         Some(Received::Content(c))=>{
             last_activity = tokio::time::Instant::now();
+            if let Some(cmd)=control_switch.linked(&c,me) {
+                control_switch.apply(cmd,&bot,&group_ai);
+                if synced {emit("changed",Value::Null);} else {dirty=true;}
+                continue;
+            }
+            if synced {
+                group_ai.borrow_mut().incoming(&c, &inbox);
+            }
+            let priority = bot.borrow().priority_event(&c,me).filter(|_|synced);
+            let reply = if let Some(t) = priority {
+                match samunc::history_for(&inbox,client.store(),t.clone(),true).await {
+                    Ok(Some(scan)) if scan.ts == row_time(&c) => {
+                        if bot.borrow_mut().resume(scan,out_tx.clone()) {
+                            diag!("samunc priority: new message queued");
+                            if inbox.read(&t).await.is_ok() {dirty=true;}
+                        }
+                    }
+                    Err(_) => samunc::scan_status("Không đọc được lịch sử nhóm ưu tiên"),
+                    _ => ()
+                }
+                false
+            } else if synced && bot.borrow().live_dm(&c,me) {
+                match samunc::chat_history(&inbox,client.store(),Thread::Contact(c.metadata.sender)).await {
+                    Ok(Some(scan)) if scan.ts == row_time(&c) => bot.borrow_mut().resume(scan,out_tx.clone()),
+                    Err(_) => bot.borrow_mut().incoming(&c,me,out_tx.clone()),
+                    _ => false,
+                }
+            } else if synced && bot.borrow().standalone_sticker(&c,me) {
+                match samunc::chat_history(&inbox,client.store(),Thread::Contact(c.metadata.sender)).await {
+                    Ok(Some(scan)) if scan.ts == row_time(&c) => bot.borrow_mut().resume(scan,out_tx.clone()),
+                    Err(_) => {samunc::scan_status("Không đọc được lịch sử chat");false}
+                    _ => false,
+                }
+            } else {
+                synced && bot.borrow_mut().incoming(&c, me, out_tx.clone())
+            };
+            if reply {
+                let t = Thread::Contact(c.metadata.sender);
+                if inbox.read(&t).await.is_ok() {
+                    let _ = out_tx.send((t,json!({"op":"receipt","detail":{"ts":row_time(&c)}}),tokio::time::Instant::now()));
+                }
+            }
             match &c.body {
                 // Typing and delivery receipts change nothing in the list or history.
                 ContentBody::TypingMessage(tm)=>if tm.group_id.is_none() {
@@ -2163,6 +2431,7 @@ async fn run() -> Result<()> {
         Some(Received::QueueEmpty)=>{
             last_activity = tokio::time::Instant::now();
             synced = true;
+            bot.borrow_mut().synced();
             dirty = false;
             emit("changed", Value::Null);
         },
@@ -2199,6 +2468,53 @@ async fn run() -> Result<()> {
         };
         let thread=inbox.peers.get(q["id"].as_str().unwrap_or("")).cloned();
         let op=q["op"].as_str().unwrap_or("");
+        if op=="samuncSet" && q["input"].is_object() {
+            let Some(Thread::Group(g))=thread else { fail(&q,"Không tìm thấy nhóm Signal."); continue; };
+            if unlinked && q["input"]["mode"]!="off" { fail(&q,"Signal chưa liên kết."); continue; }
+            let id=key(&Thread::Group(g));
+            if q["input"]["mode"]=="priority" {
+                if std::fs::write(&priority_file,&id).is_err(){fail(&q,"Không lưu được nhóm ưu tiên.");continue;}
+                let _=group_ai.borrow_mut().set(g,&json!({"mode":"off"}));
+                bot.borrow_mut().select_priority(Some(id));
+                reply(&q,Value::Null);
+                continue;
+            }
+            if std::fs::read_to_string(&priority_file).ok().as_deref()==Some(&id) {
+                if std::fs::remove_file(&priority_file).is_err(){fail(&q,"Không bỏ được ưu tiên.");continue;}
+                bot.borrow_mut().select_priority(None);
+            }
+            match group_ai.borrow_mut().set(g,&q["input"]) {
+                Ok(())=>reply(&q,Value::Null),
+                Err(e)=>fail(&q,&e.to_string()),
+            }
+            continue;
+        }
+        if let Some(Thread::Group(g))=&thread {
+            if op=="signalGroupLeave" {
+                if std::fs::read_to_string(&priority_file).ok().as_deref()==Some(&key(&Thread::Group(*g))) {
+                    let _=std::fs::remove_file(&priority_file);
+                    bot.borrow_mut().select_priority(None);
+                }
+                let _=group_ai.borrow_mut().set(*g,&json!({"mode":"off"}));
+            } else if op=="send" || (op=="typing" && typing_started(&q)) {
+                group_ai.borrow_mut().manual(g,me);
+            } else if matches!(op,"file"|"signalSendSticker"|"signalVoice"|"signalPollCreate") {
+                group_ai.borrow_mut().cancel(g);
+            }
+        }
+        if op=="samuncSet" {
+            let on = q["input"] == "all";
+            if !on && q["input"] != false { fail(&q,"Chọn chế độ tất cả chat riêng."); continue; }
+            if on && unlinked { fail(&q,"Signal chưa liên kết."); continue; }
+            control_switch.ui(on,&bot,&group_ai);
+            reply(&q,Value::Null);
+            continue;
+        }
+        if (matches!(op,"send"|"file"|"signalSendSticker"|"signalVoice") || (op=="typing" && typing_started(&q)))
+            && let Some(t) = &thread && let Some(dm) = bot.borrow_mut().get(t) {
+            dm.cancel();
+            dm.status("Anh đang trả lời");
+        }
         if op=="read" {
             // Mark read locally now; the receipt goes out on the queue.
             match thread {
@@ -2212,7 +2528,11 @@ async fn run() -> Result<()> {
         }
         if QUEUED.contains(&op) {
             match thread {
-                Some(t) => { let _ = out_tx.send((t, q, tokio::time::Instant::now())); }
+                Some(t) => {
+                    let mut q = q;
+                    control_switch.before_queue(&t, &mut q, &bot, &group_ai);
+                    let _ = out_tx.send((t, q, tokio::time::Instant::now()));
+                }
                 None => fail(&q, "Hội thoại chưa sẵn sàng. Mở lại hội thoại rồi thử lại."),
             }
             continue;
@@ -2279,7 +2599,7 @@ async fn run() -> Result<()> {
         }
         let res=tokio::time::timeout(Duration::from_secs(30), inbox.request(&mut client,&q)).await;
         match &res{
-        Ok(Err(e))=>diag!("{} failed: {e:#}",q["op"]),
+        Ok(Err(e))=>diag!("{} failed: {}",q["op"], upload::diagnostic(e)),
         Err(_)=>diag!("{} timed out",q["op"]),
         Ok(Ok(_))=>{}
         }
@@ -2313,7 +2633,7 @@ async fn main() {
         }
     });
     if let Err(e) = tokio::task::LocalSet::new().run_until(run()).await {
-        diag!("fatal: {e:#}");
+        diag!("fatal: {}", upload::diagnostic(&e));
         emit("failed", json!(failure_text(&e)));
     }
 }
@@ -2459,7 +2779,7 @@ mod tests {
     fn contact(n: u128) -> ServiceId {
         ServiceId::Aci(uuid::Uuid::from_u128(n).into())
     }
-    fn sample(ts: u64) -> Content {
+    pub(super) fn sample(ts: u64) -> Content {
         let time = (UNIX_EPOCH + Duration::from_millis(ts)).into();
         Content::from_body(
             DataMessage {
@@ -2481,6 +2801,58 @@ mod tests {
             },
         )
     }
+    #[tokio::test]
+    async fn samunc_routing_and_cancel() {
+        tokio::task::LocalSet::new().run_until(async {
+            let mut bot = samunc::Bot::default();
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let msg = |ts| {
+                let mut c = sample(ts);
+                let ContentBody::DataMessage(d) = &mut c.body else { unreachable!() };
+                d.body = Some("Chào bạn".into());
+                c
+            };
+            assert!(!bot.incoming(&msg(now()),tx.clone()));
+            bot.set(Some(contact(2)));
+            assert!(!bot.incoming(&msg(now()),tx.clone()));
+            bot.set(Some(contact(1)));
+            assert!(!bot.incoming(&msg(now()-120_000),tx.clone()));
+            let mut group = msg(now());
+            if let ContentBody::DataMessage(d) = &mut group.body {
+                d.group_v2 = Some(Default::default());
+            }
+            assert!(!bot.incoming(&group,tx.clone()));
+            let c = msg(now());
+            assert!(bot.incoming(&c,tx.clone()));
+            assert!(!bot.incoming(&c,tx.clone()));
+            bot.set(None);
+            tokio::task::yield_now().await;
+            assert!(rx.try_recv().is_err());
+        }).await;
+    }
+
+    #[tokio::test]
+    #[ignore = "uses local SamUNC with a simulated queue only"]
+    async fn samunc_receive_to_queue() {
+        tokio::task::LocalSet::new().run_until(async {
+            let mut bot = samunc::Bot::default();
+            bot.set(Some(contact(1)));
+            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+            let mut c = sample(now());
+            if let ContentBody::DataMessage(d) = &mut c.body {
+                d.body = Some("Chào bạn, đang online không?".into());
+            }
+            assert!(bot.incoming(&c,tx));
+            let (peer,q,_) = tokio::time::timeout(Duration::from_secs(42),rx.recv()).await.unwrap().unwrap();
+            assert_eq!(peer,Thread::Contact(contact(1)));
+            assert!(q["text"].is_string(),"{q}");
+            println!("SamUNC simulated queue: {}",q["text"]);
+            let revision = q["samunc"].as_u64().unwrap();
+            assert!(bot.take_send(&peer,revision,Duration::ZERO));
+            assert!(!bot.take_send(&peer,revision,Duration::ZERO));
+        }).await;
+    }
+
     fn revision(ts: u64, target: u64, body: &str) -> Content {
         let mut event = sample(ts);
         event.body = ContentBody::EditMessage(EditMessage {

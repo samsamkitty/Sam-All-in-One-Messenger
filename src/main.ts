@@ -420,6 +420,7 @@ async function openToolWorkspace(tool: SamToolItem) {
 
 function closeToolWorkspace() {
   document.getElementById("st-workspace")!.classList.add("hidden");
+  document.getElementById("st-ws-body")!.replaceChildren();
   document.getElementById("st-grid-wrap")!.classList.remove("hidden");
 }
 

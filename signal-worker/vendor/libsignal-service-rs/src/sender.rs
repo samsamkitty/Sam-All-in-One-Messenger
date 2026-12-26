@@ -265,8 +265,8 @@ where
         mut contents: Vec<u8>,
         csprng: &mut R,
     ) -> Result<AttachmentPointer, AttachmentUploadError> {
+        use sha2::{Digest, Sha256};
         let len = contents.len();
-        // Encrypt
         let (key, iv) = {
             let mut key = [0u8; 64];
             let mut iv = [0u8; 16];
@@ -275,61 +275,69 @@ where
             (key, iv)
         };
 
-        // Padded length uses an exponential bracketting thingy.
-        // If you want to see how it looks:
-        // https://www.wolframalpha.com/input/?i=plot+floor%281.05%5Eceil%28log_1.05%28x%29%29%29+for+x+from+0+to+5000000
-        let padded_len: usize = {
-            // Java:
-            // return (int) Math.max(541, Math.floor(Math.pow(1.05, Math.ceil(Math.log(size) / Math.log(1.05)))))
-            std::cmp::max(
-                541,
-                1.05f64.powf((len as f64).log(1.05).ceil()).floor() as usize,
-            )
-        };
-        if padded_len < len {
-            error!(
-                "Padded len {} < len {}. Continuing with a privacy risk.",
-                padded_len, len
-            );
-        } else {
-            contents.resize(padded_len, 0);
-        }
+        let started = Instant::now();
+        let (contents, encrypted_at, digest) =
+            tokio::task::spawn_blocking(move || {
+                // Preserve Signal's size buckets before in-place encryption.
+                let padded = 1.05f64.powf((len as f64).log(1.05).ceil()).floor() as usize;
+                contents.resize(padded.max(541).max(len), 0);
 
-        tracing::trace_span!("encrypting attachment").in_scope(|| {
-            crate::attachment_cipher::encrypt_in_place(iv, key, &mut contents)
-        });
+                tracing::trace_span!("encrypting attachment").in_scope(|| {
+                    crate::attachment_cipher::encrypt_in_place(
+                        iv,
+                        key,
+                        &mut contents,
+                    )
+                });
 
-        // Request upload attributes
-        // TODO: we can actually store the upload spec to be able to resume the upload later
-        // if it fails or stalls (= we should at least split the API calls so clients can decide what to do)
-        let attachment_upload_form = self
-            .identified_ws
-            .get_attachment_upload_form(contents.len() as u64)
-            .instrument(tracing::trace_span!("requesting upload attributes"))
-            .await?;
+                let encrypted_at = Instant::now();
+                let digest = Sha256::digest(&contents).to_vec();
+                (bytes::Bytes::from(contents), encrypted_at, digest)
+            })
+            .await
+            .map_err(std::io::Error::other)?;
+        report_upload(UploadEvent::Stage(
+            "encrypt",
+            encrypted_at.duration_since(started),
+        ));
+        report_upload(UploadEvent::Stage("digest", encrypted_at.elapsed()));
 
-        let resumable_upload_url = self
-            .service
-            .get_attachment_resumable_upload_url(&attachment_upload_form)
-            .await?;
-
-        let attachment_digest = self
-            .service
-            .upload_attachment_v4(
-                attachment_upload_form.cdn,
-                &resumable_upload_url,
-                contents.len() as u64,
-                attachment_upload_form.headers,
-                &mut std::io::Cursor::new(&contents),
-            )
-            .await?;
+        // A retry reuses the exact ciphertext and CDN session. Only the CDN's
+        // acknowledged offset is authoritative, never the local stream cursor.
+        let mut session = None;
+        retry_upload(async |_| {
+            if session.is_none() {
+                let started = Instant::now();
+                let form = tokio::time::timeout(
+                    std::time::Duration::from_secs(60),
+                    self.identified_ws
+                        .get_attachment_upload_form(contents.len() as u64),
+                )
+                .await;
+                report_upload(UploadEvent::Stage("form", started.elapsed()));
+                let form = form.map_err(|_| ServiceError::Timeout {
+                    reason: "upload form",
+                })??;
+                let started = Instant::now();
+                let url = self
+                    .service
+                    .get_attachment_resumable_upload_url(&form)
+                    .await;
+                report_upload(UploadEvent::Stage("session", started.elapsed()));
+                session = Some((form, url?));
+            }
+            let (form, url) = session.as_ref().unwrap();
+            self.service.upload_attachment_v4(form, url, contents.clone()).await
+        })
+        .await?;
+        let (attachment_upload_form, _) = session.unwrap();
 
         Ok(AttachmentPointer {
             content_type: Some(spec.content_type),
             key: Some(key.to_vec()),
             size: Some(len as u32),
             // thumbnail: Option<Vec<u8>>,
-            digest: Some(attachment_digest.digest),
+            digest: Some(digest),
             file_name: spec.file_name,
             flags: Some(
                 if spec.voice_note == Some(true) {

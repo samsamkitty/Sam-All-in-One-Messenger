@@ -25,7 +25,7 @@ pub fn encrypt_in_place(iv: [u8; 16], key: [u8; 64], plaintext: &mut Vec<u8>) {
     let (aes_half, mac_half) = key.split_ref::<U32>();
 
     let plaintext_len = plaintext.len();
-    plaintext.reserve(plaintext.len() + 16 + 16);
+    plaintext.reserve(16 + 16 + 32); // IV, maximum padding and MAC
 
     // Prepend IV
     plaintext.extend(&[0u8; 16]);

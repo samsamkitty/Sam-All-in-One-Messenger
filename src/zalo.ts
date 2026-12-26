@@ -117,7 +117,7 @@ export type Message = {
   poll?: { question: string; allowMultiple: boolean; closed: boolean; totalVotes: number; options: { index: number; text: string; votes: number; mine: boolean }[] };
 };
 type Packet = { event: string; data: any };
-type SignalUpload = { name?: string; index?: number; total?: number; attempt?: number; bytes?: number; size?: number; uploaded?: boolean };
+type SignalUpload = { bps?: number; connecting?: boolean; waiting?: number; name?: string; index?: number; total?: number; attempt?: number; bytes?: number; size?: number; uploaded?: boolean };
 type Request = { upload?: (data: SignalUpload) => void; parts?: BlobPart[]; progress?: (percent:number)=>void; resolve: (v: any) => void; reject: (e: Error) => void };
 const labels: Record<string, string> = {
   waiting: "Mở Zalo trên điện thoại và quét mã QR",
@@ -146,6 +146,10 @@ export class NativeChatView {
   private seq = 0;
   private alive = true;
   private ready = false;
+  private samuncAll = false;
+  private samuncPriority = "";
+  private groupModes = new Map<string, {mode:string; style:string; status:string}>();
+  private modeNames = new Map([["off","Tắt"],["mention","Khi được @tag"],["reply","Khi được trả lời"],["auto","Tự động"],["priority","Ưu tiên · Bật cùng SamUNC"]]);
   private timer = 0;
   private wakePoll?: () => void;
   private typingTimer = 0;
@@ -478,6 +482,9 @@ export class NativeChatView {
       const header = this.get(".z-chead");
       header.append(this.get(".tg-search"), this.get(".tg-info"));
       const row = this.get(".z-row");
+      const transfer = node("div", "tg-file-status", "");
+      transfer.append(this.get(".tg-progress"), this.get(".tg-cancel"));
+      row.before(transfer);
       row.prepend(this.get(".z-file"));
       this.get(".z-send").before(this.get(".tg-choose"));
       this.root.addEventListener("keydown", event => {
@@ -505,6 +512,36 @@ export class NativeChatView {
       }
     }
     if (platform === "signal") {
+      const ai = node("button", "samunc-toggle", "SamUNC");
+      ai.hidden = true;
+      ai.onclick = () => this.samuncDialog();
+      this.get(".z-chead").append(ai);
+      const groupBar = node("div","samunc-group","");
+      groupBar.hidden = true;
+      groupBar.setAttribute("role","status");
+      const stop = node("button","","Tắt");
+      stop.onclick = async () => {
+        const id = this.current;
+        if (!this.groupModes.has(id)) return;
+        stop.disabled = true;
+        try { await this.setGroupBot(id,"off",this.groupModes.get(id)!.style); }
+        catch (e) { this.error(e); }
+        finally { stop.disabled = false; }
+      };
+      groupBar.append(node("span","",""),stop);
+      this.get(".z-chead").after(groupBar);
+      const banner = node("div", "samunc-status", "");
+      banner.hidden = true;
+      banner.setAttribute("role", "status");
+      const off = node("button", "", "Bật");
+      off.onclick = async () => {
+        off.disabled = true;
+        try { await this.call("samuncSet", {input:this.samuncAll ? false : "all"}); }
+        catch (e) { this.error(e); }
+        finally { off.disabled = false; }
+      };
+      banner.append(node("span", "", ""), off);
+      this.get(".z-list").before(banner);
       const archive = node("button", "", "Lưu trữ");
       archive.dataset.filter = "archived";
       this.get(".z-chips").append(archive);
@@ -611,32 +648,13 @@ export class NativeChatView {
       toggle.onclick=()=>void this.pickSticker();
     }
     this.get(".z-file").onclick = () => void this.send(true);
-    const dropzone = this.get(".z-dropzone");
-    const setupNativeDrop = async () => {
-      const listen = (window as any).__TAURI__?.event?.listen;
-      if (!listen) return;
-      const unWake = await listen("sam-chat-wake", (e: { payload: string }) => {
-        if (this.alive && e.payload === this.profile) this.wakePoll?.();
-      });
-      if (!this.alive) { unWake(); return; }
-      this.unlistenWake = unWake;
-      const unDrop = await listen("sam-drag-drop", (e: { payload: { kind: string; paths?: string[] } }) => {
-        if (!this.alive || this.root.hidden || !this.current || !this.ready) {
-          dropzone.hidden = true;
-          return;
-        }
-        const { kind, paths } = e.payload || {};
-        if (kind === "enter") dropzone.hidden = false;
-        else if (kind === "leave") dropzone.hidden = true;
-        else if (kind === "drop") {
-          dropzone.hidden = true;
-          void this.sendPaths(paths || []);
-        }
-      });
-      if (!this.alive) { unDrop(); return; }
-      this.unlistenDrop = unDrop;
-    };
-    void setupNativeDrop();
+    this.bindFileDrop();
+    window.__TAURI__.event?.listen<string>("sam-chat-wake", e => {
+      if (this.alive && e.payload === this.profile) this.wakePoll?.();
+    }).then(stop => {
+      if (this.alive) this.unlistenWake = stop;
+      else stop();
+    }).catch(() => console.warn("Chat wake unavailable, using polling"));
     if (platform === "telegram" || platform === "signal") {
       if (platform === "telegram") {
         this.get(".tg-global-search").onclick = () => this.telegramGlobalSearch();
@@ -807,8 +825,26 @@ export class NativeChatView {
             this.get(".z-login img").removeAttribute("src");
             this.get(".z-layout").hidden = false;
             void this.refresh(true);
+            if (this.platform === "signal") this.updateSamunc();
             if (this.platform === "whatsapp") void this.syncWaGroups();
           } else if(event==="zSync"){this.extra?.progressEvent(data);
+          } else if (event === "samuncPriority" && this.platform === "signal") {
+            if (this.groupModes.get(this.samuncPriority)?.mode === "priority") this.groupModes.delete(this.samuncPriority);
+            this.samuncPriority = data.id || "";
+            if (data.id) this.groupModes.set(data.id,{mode:"priority",style:"",status:data.active ? "Đang theo dõi" : "Chờ bật SamUNC"});
+            this.updateSamunc();
+          } else if (event === "samuncGroup" && this.platform === "signal") {
+            const settings = this.groupModes.get(data.id);
+            if (settings) {
+              settings.status = data.status;
+              if (data.id === this.current) this.updateSamunc();
+            }
+          } else if (event === "samunc" && this.platform === "signal") {
+            this.samuncAll = data.enabled === true;
+            const name = data.id && this.threads.find(t => t.id === data.id)?.name;
+            const tracked = this.groupModes.get(data.id);
+            if (tracked?.mode === "priority") tracked.status = data.status;
+            this.updateSamunc(name ? name + " · " + data.status : data.status);
           } else if (event === "signalHistory") {
             this.syncInfo(data);
           } else if (event === "waProgress") {
@@ -945,6 +981,10 @@ export class NativeChatView {
     }
     clearTimeout(this.typingTimer);
     this.ready = false;
+    this.samuncAll = false;
+    this.samuncPriority = "";
+    this.groupModes.clear();
+    if (this.platform === "signal") this.updateSamunc();
     this.clearWaHistory();
     this.waResults.clear();
     this.waRequested.clear();
@@ -1214,6 +1254,7 @@ export class NativeChatView {
             Number(!!b.pinned) - Number(!!a.pinned) || b.lastTs - a.lastTs,
         );
         this.list();
+        if (this.platform === "signal" && this.samuncPriority) this.updateSamunc();
         this.notify();
         if (!detail && (remote || (this.platform !== "zalo" && !this.recent.size))) void this.preloadHistory(this.threads,gen);
       }
@@ -1957,6 +1998,7 @@ export class NativeChatView {
       this.clearTelegramSelection();
     }
     this.current = id;
+    if (this.platform === "signal") this.updateSamunc();
     const archived = this.platform === "whatsapp" && id.startsWith("export:");
     if (this.platform === "whatsapp") {
       this.clearWaHistory();
@@ -3001,6 +3043,102 @@ export class NativeChatView {
     qInput.focus();
   }
 
+  private updateSamunc(status?: string) {
+    const active = this.samuncAll;
+    const button = this.get(".samunc-toggle");
+    const chat = this.threads.find(t => t.id === this.current);
+    button.hidden = !this.ready || !chat?.group;
+    button.textContent = "SamUNC";
+    button.setAttribute("aria-pressed", "false");
+    const group = this.groupModes.get(this.current);
+    const groupBar = this.get(".samunc-group");
+    groupBar.hidden = !group;
+    if (group) {
+      button.setAttribute("aria-pressed",String(active));
+      this.get(".samunc-group span").textContent = "SamUNC · " + this.modeNames.get(group.mode) + " · " + (active ? group.status : "Chờ bật SamUNC");
+    }
+    const bar = this.get(".samunc-status");
+    bar.hidden = !this.ready;
+    bar.classList.toggle("enabled", active);
+    const toggle = this.get(".samunc-status button");
+    toggle.textContent = active ? "Tắt" : "Bật";
+    toggle.setAttribute("aria-pressed", String(active));
+    toggle.setAttribute("aria-label", "SamUNC quét chat đầu tiên và tự trả lời chat riêng");
+    bar.title = this.samuncPriority ? "Bật chat riêng và nhóm ưu tiên. SamUNC đọc 10 tin mới nhất của nhóm và xử lý ngay tin đến." : "Khi bật, SamUNC đọc tối đa 10 tin ở hội thoại đầu tiên, kể cả nhóm, và trả lời nếu tin cuối của người khác. Sau đó tự trả lời chat riêng. Tắt khi thoát app.";
+    const label = this.get(".samunc-status span");
+    if (this.samuncPriority) {
+      const name = this.threads.find(t => t.id === this.samuncPriority)?.name || "Nhóm ưu tiên";
+      const state = this.groupModes.get(this.samuncPriority)?.status;
+      toggle.setAttribute("aria-label", "SamUNC · Chat riêng và nhóm ưu tiên " + name);
+      label.textContent = "SamUNC · Chat riêng + " + name + " · " + (active ? state || "Đang theo dõi" : "Đã tắt");
+    } else if (!active || status || !label.textContent) {
+      label.textContent = active ? "SamUNC · Chat riêng" + (status ? " · " + status : "") : "SamUNC · Quét chat đầu (kể cả nhóm) + tự trả lời chat riêng";
+    }
+  }
+
+  private async setGroupBot(id:string, mode:string, style:string) {
+    await this.call("samuncSet",{id,input:{mode,style}});
+    if (mode === "off") this.groupModes.delete(id);
+    else this.groupModes.set(id,{mode,style,status:mode === "priority" ? (this.samuncAll ? "Đang theo dõi" : "Chờ bật SamUNC") : mode === "auto" ? "Nhắn trực tiếp · chờ 6 giây" : "Sẵn sàng"});
+    this.updateSamunc();
+  }
+
+  private groupBotDialog(chat: Thread) {
+    const id = chat.id;
+    const settings = this.groupModes.get(id);
+    const key = "samunc.style." + this.profile + "." + id;
+    const {dialog,content} = this.telegramDialog("SamUNC · " + (chat.name || "Nhóm Signal"));
+    const mode = node("select","","");
+    mode.setAttribute("aria-label","Chế độ trả lời");
+    for (const [value,name] of this.modeNames) mode.add(new Option(name,value));
+    mode.value = settings?.mode || "off";
+    const hint = node("p","","");
+    const descriptions: Record<string,string> = {
+      priority:"Theo dõi một nhóm cùng công tắc SamUNC. Thay nhóm ưu tiên trước đó. Đọc tối đa 10 tin và soạn ngay khi người khác nhắn. Tắt công tắc chung sẽ dừng nhóm này.",
+      off:"Không đọc tin nhóm bằng AI và không tự gửi.",
+      mention:"Chỉ trả lời khi thành viên @tag anh trong tin nhắn.",
+      reply:"Chỉ trả lời khi thành viên trích dẫn tin của anh.",
+      auto:"Bot trả lời cả tin anh gửi trong nhóm mà không cần gọi tên. Mọi thành viên đều thấy câu trả lời. Với tin của người khác, SamUNC tự quyết định khi nào cần trả lời."
+    };
+    const style = node("textarea","","");
+    style.rows = 3;
+    style.maxLength = 240;
+    style.placeholder = "Ví dụ: Xưng mình, gọi mọi người là bạn, vui vẻ và ngắn gọn.";
+    style.setAttribute("aria-label","Tính cách riêng của nhóm");
+    try { style.value = (settings?.mode === "priority" ? undefined : settings?.style) ?? localStorage.getItem(key) ?? ""; }
+    catch { style.value = settings?.style || ""; }
+    const save = node("button","primary","");
+    const error = node("p","","");
+    const render = () => {
+      hint.textContent = descriptions[mode.value];
+      style.disabled = mode.value === "priority";
+      save.textContent = mode.value === "off" ? "Lưu và tắt" : !this.samuncAll ? "Lưu · chờ bật SamUNC" : "Lưu và bật tự trả lời";
+    };
+    mode.onchange = render;
+    render();
+    save.onclick = async () => {
+      const selected = mode.value, persona = style.value.trim();
+      save.disabled = true;
+      try {
+        await this.setGroupBot(id,selected,persona);
+        try { if (selected !== "priority") localStorage.setItem(key,persona); }
+        catch { this.error("Đã áp dụng, nhưng không lưu được tính cách trên máy."); }
+        dialog.close();
+      } catch (e) { error.textContent = String(e); save.disabled = false; }
+    };
+    const timing = node("p","","Gom tin riêng từng người. Sau 6 giây không có tin mới từ người đó, bot trả lời một lần. Dùng tối đa 20 tin văn bản gồm cả ngữ cảnh. Giới hạn 1 câu mỗi 30 giây và 3 câu mỗi 5 phút. Mở lại app sẽ tắt bot và giữ tính cách.");
+    timing.hidden = mode.value === "priority";
+    mode.addEventListener("change",()=>{ timing.hidden = mode.value === "priority"; });
+    content.append(mode,hint,node("strong","","Tính cách riêng của nhóm"),style,timing,save,error);
+  }
+
+  private samuncDialog() {
+    const id = this.current;
+    const chat = this.threads.find(t => t.id === id);
+    if (!chat) return;
+    if (chat.group) this.groupBotDialog(chat);
+  }
+
   private signalSendOptions() {
     const { dialog, content } = this.telegramDialog("Tùy chọn gửi Signal");
     const sel = document.createElement("select");
@@ -3190,6 +3328,8 @@ export class NativeChatView {
         leave.disabled = true;
         try {
           await this.call("signalGroupLeave", { id: active.id });
+          this.groupModes.delete(active.id);
+          this.updateSamunc();
           dialog.close();
           void this.refresh(false);
         } catch (e) { status.textContent = String(e); leave.disabled = false; }
@@ -5016,48 +5156,166 @@ export class NativeChatView {
     await deliver();
   }
   private async signalFile(id: string, detail: object, text = "", filename?: string) {
-    const bubble = node("div", "z-bubble mine sig-upload", "");
-    const title = node("div", "sig-upload-name", filename || "Tệp đính kèm");
-    const bar = node("progress", "", "");
-    bar.max = 100;
-    bar.value = 0;
-    bar.setAttribute("aria-label", "Tiến độ tải lên Signal");
-    const status = node("div", "sig-upload-status", "Đang chờ tải lên");
-    bubble.append(title, bar, status);
-    const show = () => {
-      if (this.sending.has(bubble)) return;
-      this.sending.set(bubble, {chat:id});
-      if (this.current === id) {
-        const log = this.get(".z-log");
-        log.append(bubble);
-        log.scrollTop = log.scrollHeight;
+    const rows = new Map<number, {title:HTMLElement;bar:HTMLProgressElement;status:HTMLElement;last:number}>();
+    const bubble = node("div","z-bubble mine sig-upload","");
+    const rowFor = (index:number) => {
+      const existing = rows.get(index);
+      if (existing) return existing;
+      const title = node("div","sig-upload-name",filename || "Tệp đính kèm");
+      const bar = node("progress","","");
+      bar.max = 100;
+      bar.value = 0;
+      bar.setAttribute("aria-label","Tiến độ tải lên Signal");
+      const status = node("div","sig-upload-status","Đang chuẩn bị");
+      const row = {title,bar,status,last:0};
+      rows.set(index,row);
+      bubble.append(title,bar,status);
+      if (!this.sending.has(bubble)) this.sending.set(bubble,{chat:id});
+      if (this.current===id) {
+        const log=this.get(".z-log");
+        if (!bubble.isConnected) log.append(bubble);
+        log.scrollTop=log.scrollHeight;
       }
+      return row;
     };
-    if (filename) show();
+    if (filename) rowFor(1);
+    const timer=window.setInterval(()=>{
+      for (const row of rows.values()) {
+        if (row.last && Date.now()-row.last>5000) {
+          row.status.textContent=row.bar.value+"% · Đang chờ kết nối…";
+          row.last=0;
+        }
+      }
+    },1000);
     try {
-      await this.call("file", {id, detail, text}, undefined, data => {
+      await this.call("file",{id,detail,text},undefined,data=>{
+        const row=rowFor(data.index || 1);
+        const {title,bar,status}=row;
+        row.last=0;
         if (data.name) {
-          title.textContent = (data.total && data.total > 1 ? data.index + "/" + data.total + " · " : "") + data.name;
-          status.textContent = "Đang chuẩn bị";
-          bar.value = 0;
-          show();
-          return;
+          title.textContent=(data.total && data.total>1 ? data.index+"/"+data.total+" · " : "")+data.name;
+        } else if (data.uploaded) {
+          bar.value=100;
+          status.textContent="100% · Đã tải lên";
+        } else if (data.waiting) {
+          status.textContent=bar.value+"% · Thử lại sau "+data.waiting+" giây";
+        } else if (data.connecting) {
+          status.textContent=data.attempt===1 ? "Đang mã hóa và kết nối…" : "Đang kiểm tra phần đã tải…";
+        } else if (data.size) {
+          const bytes=data.bytes || 0;
+          const rate=data.bps || 0;
+          bar.value=Math.min(99,Math.floor(100*bytes/data.size));
+          if (bytes>=data.size) {
+            status.textContent="99% · Chờ máy chủ xác nhận";
+            return;
+          }
+          row.last=Date.now();
+          const label=bytes && !rate && (data.attempt || 1)>1 ? "Tiếp tục" : "Đang tải";
+          if (!rate) {
+            status.textContent=bar.value+"% · "+label;
+            return;
+          }
+          const seconds=Math.ceil((data.size-bytes)/rate);
+          const eta=seconds<60 ? seconds+" giây" : Math.floor(seconds/60)+" phút "+seconds%60+" giây";
+          const speed=rate<10000 ? "<0.01" : (rate/1e6).toFixed(2);
+          status.textContent=bar.value+"% · "+speed+" MB/s · còn "+eta;
         }
-        if (data.uploaded) {
-          bar.value = 100;
-          status.textContent = "100% · Đang gửi tin";
-          return;
-        }
-        const ratio = data.size ? (data.bytes ?? 0) / data.size : 0;
-        bar.value = Math.min(99, Math.floor(100 * ratio));
-        const phase = ratio >= 1 ? "Chờ máy chủ xác nhận" : data.attempt && data.attempt > 1 ? "Thử lại " + data.attempt + "/3" : "Đang tải lên";
-        status.textContent = bar.value + "% · " + phase;
       });
     } finally {
+      window.clearInterval(timer);
       this.sending.delete(bubble);
       bubble.remove();
     }
   }
+  private bindFileDrop() {
+    const zone = this.get(".z-dropzone");
+    const article = this.get(".z-layout > article");
+    let preparing = false;
+    const active = () => this.alive && !this.root.hidden && article.getClientRects().length > 0;
+    const problem = () => !this.ready ? "Chat chưa kết nối"
+      : !this.current || this.current.startsWith("export:") ? "Chọn cuộc trò chuyện để gửi tệp"
+      : preparing || this.telegramTransfer ? "Telegram đang gửi tệp, hãy đợi gửi xong" : "";
+    const hover = (inside: boolean) => {
+      zone.hidden = !inside;
+      if (inside) {
+        const label = problem() || "Thả tệp để gửi";
+        if (zone.textContent !== label) zone.textContent = label;
+      }
+    };
+    const onDrop = async (paths: string[], files: File[] = []) => {
+      hover(false);
+      if (!active()) return;
+      const reason = problem();
+      if (reason) return this.error(reason);
+      if (paths.length) return this.sendPaths(paths);
+      if (!files.length) return this.error("Không đọc được tệp. Hãy kéo tệp từ Finder hoặc bấm đính kèm.");
+      if (files.length > 30 || files.some(f => !f.size || f.size > 2_000_000_000))
+        return this.error("Telegram nhận tối đa 30 tệp, mỗi tệp từ 1 byte đến 2 GB.");
+      const chat = this.current;
+      const ids: number[] = [];
+      const { invoke } = window.__TAURI__.core;
+      const progress = this.get(".tg-progress");
+      preparing = true;
+      try {
+        const check = () => {
+          if (!active() || !this.ready || chat !== this.current || this.telegramTransfer)
+            throw new Error("Cuộc trò chuyện đã thay đổi hoặc đang bận. Chưa gửi tệp.");
+        };
+        for (const file of files) {
+          check();
+          progress.textContent = "Đang chuẩn bị " + (ids.length + 1) + "/" + files.length;
+          const id = await invoke<number>("stage_drop", {name: file.name, size: file.size});
+          ids.push(id);
+          const chunk = 1024 * 1024;
+          for (let offset = 0; offset < file.size; offset += chunk) {
+            check();
+            const bytes = await file.slice(offset, offset + chunk).arrayBuffer();
+            const packet = new Uint8Array(4 + bytes.byteLength);
+            new DataView(packet.buffer).setUint32(0, id, true);
+            packet.set(new Uint8Array(bytes), 4);
+            const path = await invoke<string | null>("drop_chunk", packet);
+            if (path) paths.push(path);
+          }
+        }
+        check();
+        if (paths.length !== files.length) throw new Error("Chưa đọc đủ tệp.");
+        await this.sendPaths(paths);
+      } catch (e) {
+        if (this.alive) this.error(e);
+      } finally {
+        preparing = false;
+        if (!this.telegramTransfer) progress.textContent = "";
+        if (ids.length) await invoke("release_drop", {ids}).catch(() => console.warn("Cannot release dropped files"));
+      }
+    };
+    const native = (event: Event) => {
+      const {kind, paths, position} = (event as CustomEvent).detail;
+      if (!active() || !position) return hover(false);
+      const {x, y} = position;
+      const inside = article.contains(document.elementFromPoint(x, y));
+      if (kind === "over") hover(inside);
+      else if (kind === "drop" && inside) void onDrop(paths);
+      else hover(false);
+    };
+    window.addEventListener("sam-drag-drop", native);
+    this.unlistenDrop = () => window.removeEventListener("sam-drag-drop", native);
+    // Wry consumes native drops. WebKit's alternate DOM route supplies File objects only.
+    if (this.platform !== "telegram") return;
+    article.ondragover = e => {
+      if (!e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      hover(true);
+    };
+    article.ondragleave = e => {
+      if (!(e.relatedTarget instanceof Node) || !article.contains(e.relatedTarget)) hover(false);
+    };
+    article.ondrop = e => {
+      e.preventDefault();
+      if (e.isTrusted) void onDrop([], Array.from(e.dataTransfer?.files || []));
+    };
+  }
+
   /** Files dropped or pasted into the composer, routed per platform. */
   private async sendPaths(paths: string[]) {
     const id = this.current;
@@ -5097,7 +5355,7 @@ export class NativeChatView {
       text = this.input.value;
     if (!id || id.startsWith("export:") || (!file && !text.trim())) return;
     const telegramFile = file && this.platform === "telegram";
-    if (telegramFile && this.telegramTransfer) return;
+    if (telegramFile && this.telegramTransfer) return this.error("Telegram đang gửi tệp, hãy đợi gửi xong.");
     const replyTarget = !file ? this.replyTarget : undefined;
     const detail = this.platform === "telegram" ? {mid:replyTarget?.mid,...telegramOptions}
       : this.platform === "whatsapp" && replyTarget ? {mid:replyTarget.mid}
@@ -5109,6 +5367,7 @@ export class NativeChatView {
       : !file ? this.extra?.sendData(text) : undefined;
     if (telegramFile) {
       this.telegramTransfer = true;
+      this.get(".tg-progress").textContent = "Đang chuẩn bị gửi…";
       this.get<HTMLButtonElement>(".z-file").disabled = true;
       this.get<HTMLButtonElement>(".tg-send-album").disabled = true;
       this.get(".tg-cancel").hidden = false;

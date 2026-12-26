@@ -1589,6 +1589,15 @@
   width: 16px;
   height: 16px;
 }
+.tg-file-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 10px;
+}
+.tg-file-status:has(.tg-progress:empty) {
+  display: none;
+}
 .tg-progress {
   white-space: nowrap;
   font-family: var(--font-mono);
@@ -2017,3 +2026,51 @@
 }
 .zalo .sig-mention-tag:hover { text-decoration: underline; }
 .zalo .sig-mentions small { margin-left: auto; opacity: .75; }
+
+.signal .samunc-toggle,
+.signal .samunc-status button {
+  flex: none;
+  padding: 6px 10px;
+  border: 1px solid var(--z-line);
+  border-radius: 12px;
+  color: var(--z-text);
+  background: var(--z-panel);
+  font-size: 12px;
+  cursor: pointer;
+}
+.signal .samunc-toggle[aria-pressed="true"],
+.signal .samunc-status.enabled:not([hidden]) {
+  color: white;
+  background: #2762c9;
+}
+.signal .samunc-status:not([hidden]) {
+  border-bottom: 1px solid var(--z-line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+.signal .samunc-status span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.signal .samunc-group:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  background: var(--z-panel);
+  border-bottom: 1px solid var(--z-line);
+  font-size: 12px;
+  color: var(--z-text);
+}
+.signal .samunc-group button {
+  border-radius: 8px;
+  background: #2762c9;
+  color: white;
+  padding: 4px 12px;
+  cursor: pointer;
+}

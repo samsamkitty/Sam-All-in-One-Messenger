@@ -5,20 +5,20 @@
 <br />
 <br />
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.7_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.7/Sam-AIO_0.2.7_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.8_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-security-model)
-[![RustSec](https://img.shields.io/badge/cargo_audit-0_advisories-1F7A4D?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](#-security-model)
+[![RustSec](https://img.shields.io/badge/RustSec-Scan_results-1F7A4D?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](#-security-model)
 [![License: GPL v3](https://img.shields.io/badge/License-GPL--3.0-5E8BFF?style=for-the-badge&labelColor=181C23)](LICENSE)
 
 <p><a href="README.md">🇻🇳 Tiếng Việt</a> &nbsp;|&nbsp; <b>🇺🇸 English</b></p>
 
-<h3>One window. Six messaging platforms. Zero Electron. Zero leaks.</h3>
+<h3>Messages, mail and utilities in one macOS window.</h3>
 
 <p>
-Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Quick Notes · 111 offline utilities<br/>
-— packed into a single native macOS app written in <b>Rust</b>, speaking native protocols, encrypting everything at rest.
+Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Quick Notes · 117 utilities<br/>
+Built for Apple Silicon with <b>Rust</b> and Tauri.
 </p>
 
 <p>
@@ -33,13 +33,13 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Quick Notes ·
 
 </div>
 
-## What’s new in v0.2.7
+## What’s new in v0.2.8
 
-- **Group mentions.** Type `@` or click **@** in Zalo, Telegram, WhatsApp or Signal. Search without Vietnamese accents, then click a member or use ↑ ↓ and Enter. Zalo also supports `@all`.
-- **WhatsApp.** **Đồng bộ chat** checks the open conversation for gaps and requests the last seven days of history. The app shows the countdown and result. Recovery depends on the history WhatsApp returns.
-- **Telegram.** Open public group links and invitations to go to a chat you already joined or preview the group before joining.
-- **Signal.** Mentions retain the selected member’s ID even with duplicate names or emoji before a tag. Mention a member in an attachment caption or click a received tag to mention them again.
-- **Photos and videos.** WhatsApp sends MP4 files as videos. Zalo avoids duplicate sends when pasting an image.
+- **Signal** shows upload progress, MB/s and estimated time remaining. Timeouts track activity. After a network drop the worker tries to resume at the server-confirmed offset within the same upload session. Quitting the app ends the session.
+- **[SamUNC for Signal](#samunc)** groups consecutive messages from the same sender into one reply, checks for repetition and supports per-group settings. It starts off by default.
+- **Telegram** accepts files dropped into the chat and validates the auto-delete interval. **WhatsApp and Signal** pass voice notes through private files to reduce memory copies.
+- **Sam-Tool** handles leading zeros in Vietnamese currency amounts, checks the 18-digit limit and password length, and clears the workspace when a tool closes.
+- **Security** changes restrict the origin of macOS app commands, redact raw Signal errors from logs and replace four yanked Rust package versions.
 
 | Platform | Sam-AIO upload limits |
 | --- | --- |
@@ -54,8 +54,8 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Quick Notes ·
   <tr>
     <td align="center" width="25%"><h2>6</h2><sub>chat &amp; mail platforms</sub></td>
     <td align="center" width="25%"><h2>4</h2><sub>pure Rust protocol cores</sub></td>
-    <td align="center" width="25%"><h2>111</h2><sub>offline utilities</sub></td>
-    <td align="center" width="25%"><h2>0</h2><sub>known RustSec advisories</sub></td>
+    <td align="center" width="25%"><h2>117</h2><sub>Sam-Tool utilities</sub></td>
+    <td align="center" width="25%"><h2>482</h2><sub>tests passed</sub></td>
   </tr>
 </table>
 
@@ -69,18 +69,18 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Quick Notes ·
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h4>🦀 Native protocols, not six browser tabs</h4>
-      Zalo (<code>zalux</code>), Telegram (<code>grammers</code>), Signal (<code>presage</code>), and WhatsApp (<code>wa-rs</code>) speak directly to their servers in Rust. No sixfold Chromium overhead, no spinning fans.
+      <h4>🦀 Four native protocols</h4>
+      Zalo (<code>zalux</code>), Telegram (<code>grammers</code>), Signal (<code>presage</code>) and WhatsApp (<code>wa-rs</code>) connect directly to their services in Rust.
     </td>
     <td width="50%" valign="top">
       <h4>🔐 Hardened from IPC down to disk</h4>
-      Third-party web views cannot reach app commands. Every command verifies its caller. Strict CSP. Data at rest is encrypted with <code>SQLCipher</code> / <code>AES-256-GCM</code> under <code>0700/0600</code> permissions.
+      Sam-AIO checks the IPC caller, restricts file access and encrypts local databases with <code>SQLCipher</code>.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h4>🎯 Instant on every click</h4>
-      <code>O(1)</code> conversation switching, single-commit <code>DocumentFragment</code> rendering, 30-chat LRU cache, and hover prefetch. Outbound Signal sends never block the receive loop.
+      The UI uses <code>DocumentFragment</code>, chat caching and hover prefetch. Signal has a separate outbound queue.
     </td>
     <td width="50%" valign="top">
       <h4>🎨 Obsidian Signal</h4>
@@ -97,18 +97,27 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Quick Notes ·
 | :--- | :--- | :--- |
 | **Zalo** | `zalux-r` · Rust | Auto-rotating QR login · 1-on-1 & group chat · quoted replies · recall / delete · reactions · stickers / GIFs · multi-file send · E2EE voice · category labels · polls · reminders · contact cards · VietQR · synced media vault · PIN-hidden chats |
 | **Telegram** | `grammers` · MTProto | QR + 2FA · Folders · Topics · Polls & Quizzes · message translation · forward without sender/caption (Nicegram-style) · scheduled messages · Saved Messages & GIFs · Cloud Drafts · Auto-Delete · active sessions · Stories · global search · encrypted media playback |
-| **Signal** | `presage` + `libsignal` · sidecar | QR linking + history transfer · **group `@mentions`** · delivery/read receipts · full GroupsV2 · polls · stickers · voice notes · Stories · disappearing & view-once messages · **dedup-safe retries** · **sleep-aware reconnect & graceful unlinked recovery** |
+| **Signal** | `presage` + `libsignal` · sidecar | QR linking · history transfer · @mentions · receipts · GroupsV2 · polls · stickers · voice notes · Stories · disappearing and view-once messages · reconnect · SamUNC |
 | **WhatsApp** | `wa-rs` · Multi-Device | Multi-Device QR · sync + `.txt`/`.zip` import · reactions · edit & revoke · forward · search · PTT voice · polls · disappearing 24h/7d/90d · pin / archive / mark unread · block · group management |
 | **Messenger** | Isolated WebView | `messenger.com` per isolated profile — full E2EE, messaging, media, polls; **zero IPC access** to the app |
 | **QQ Mail** | `qqmail-cli` | Two-pane native inbox inside Sam-AIO, folder/unread/subject filters, auth code stored in macOS Keychain |
 | **Quick Notes** | Rust + `SQLCipher` | Source-tagged notes, pinning, instant search, encrypted locally |
 
+<a id="samunc"></a>
+### SamUNC for Signal
+
+1. Run a separate local AI service with an OpenAI-compatible endpoint at `http://127.0.0.1:18179/v1/chat/completions` and model ID `huihui-qwen3-8b-v2`. Use a trusted service because it receives conversation text and context.
+2. Select **Bật** in the Signal SamUNC bar. The bot can mark messages read and send replies or stickers from your account. On activation it checks up to 10 recent messages in the priority group or the first conversation, which may be a group. It then monitors direct chats and configured groups.
+3. Select **SamUNC** in a group to choose mentions, replies, automatic, priority or off. Regular groups can have their own reply style.
+
+**Chat commands** require a `samunc-control-group` file in the Signal profile containing the internal group ID (`group-` followed by 64 hex digits). The worker reads it on startup. Only standalone `on` and `off` messages from your own account in that group take effect. Group members can see these messages. The worker keeps listening while replies are off, provided the app is running and Signal is connected. Turning replies off cancels pending work. Sent messages stay sent. SamUNC defaults to off after restarting the app.
+
 <details>
-<summary><b>🧰 Sam-Tool — 111 offline utilities across 10 categories</b></summary>
+<summary><b>🧰 Sam-Tool — 117 utilities across 10 categories</b></summary>
 
 <br />
 
-Runs completely offline (`lopdf`, `image`, `csv`, `zip`, `webp` + TypeScript). Nothing leaves your Mac — except VietQR, which is clearly labeled before generating.
+Most tools process data locally. VietQR sends the payment details you enter to `img.vietqr.io` to generate the QR image.
 
 | Category | Examples |
 | :--- | :--- |
@@ -119,7 +128,8 @@ Runs completely offline (`lopdf`, `image`, `csv`, `zip`, `webp` + TypeScript). N
 | **Developer** | Format/minify, Regex tester, Base64/URL/JWT |
 | **Security & Misc** | Strong password generator, SHA/HMAC, QR code |
 | **Text** | Word counter, diff, normalizer, HTML stripper |
-| **Math & Units** | Unit conversions and quick calculators |
+| **Math** | Compound interest, break-even point, durations |
+| **Unit conversions** | Units and temperatures |
 | **Feng Shui & Lunar** | Sexagenary cycle, Five Elements, lunar calendar, numerology, license plate lookup |
 
 </details>
@@ -132,14 +142,13 @@ Sam-AIO hosts **third-party web pages** (Messenger, ChatGPT, Gemini, DeepSeek, D
 
 | Threat | Defense |
 | :--- | :--- |
-| Embedded web page invokes app commands to read notes, accounts, or chats | **Zero IPC** — Tauri capabilities are granted exclusively to the local `shell` webview; remote webviews have no bridge to the backend |
-| Bypassing capability config | **All Tauri commands (18/18)** verify the caller via `shell()`: exact `shell` label *and* bundled local UI origin |
-| XSS inside the chat UI | **Strict CSP**: bundled scripts only, no inline scripts, no frames/objects, IPC-only `connect-src`; message bodies render via `textContent` |
-| Compromised UI exfiltrating arbitrary files (e.g. `~/.ssh/id_rsa`) | **Path grants allowlist**: attachments only accept paths genuinely dropped or pasted by the user within a 15-minute TTL |
-| Navigating the trusted `shell` window to an external URL | `on_navigation` locks `shell` strictly to the bundled origin |
-| Other local macOS accounts reading app files | Process-wide `umask 077` for app & workers; startup hardens existing trees to `0700/0600` |
-| Disk theft or plaintext backups | `SQLCipher` for main DB, WhatsApp, Signal, and Zalo (including sealing legacy plaintext backups); `AES-256-GCM` for Telegram sessions & media cache |
-| Known dependency vulnerabilities | `cargo audit`: **0 advisories** across `src-tauri` and `signal-worker`; `npm audit`: **0 vulnerabilities** |
+| Remote pages invoking app commands | Tauri grants capabilities to the `shell` webview. On macOS, `shell()` checks the label and `tauri://localhost` origin. Debug builds also allow `http://127.0.0.1:1426`. |
+| Embedded content | CSP limits scripts to bundled assets and blocks frames and objects. `on_navigation` restricts shell navigation. |
+| Attachment access | Dropped or pasted file paths receive a 15-minute grant. |
+| Other macOS accounts reading app files | App and workers use `umask 077`, private directories `0700` and files `0600`. |
+| Local data storage | SQLCipher for the main database, WhatsApp, Signal and Zalo. AES-256-GCM for Telegram sessions and media cache. |
+
+**v0.2.8 dependency checks.** `npm audit` and `cargo audit` reported zero entries in the vulnerability category. RustSec still flagged nine `unsound` warnings for `heapless 0.7.17` in the Signal dependency tree and four unmaintained libraries across the two lockfiles (`atomic-polyfill`, `bincode`, `chrono`, `proc-macro-error2`).
 
 <details>
 <summary><b>Encryption at rest details</b></summary>
@@ -155,7 +164,7 @@ Sam-AIO hosts **third-party web pages** (Messenger, ChatGPT, Gemini, DeepSeek, D
 | Telegram | Seekable AES-256-GCM encrypted session & media playback cache |
 | Temp files (clipboard, voice) | `0700` directories, `0600` files, auto-cleaned |
 
-User data lives strictly outside the app bundle (`~/Library/Application Support/com.sam.aio/`, `~/Library/WebKit/com.sam.aio/`). Published `.dmg` installers **never contain** personal accounts, messages, notes, or keys.
+Profiles and account data live outside the application bundle in `~/Library/Application Support/com.sam.aio/` and `~/Library/WebKit/com.sam.aio/`.
 
 </details>
 
@@ -169,19 +178,23 @@ User data lives strictly outside the app bundle (`~/Library/Application Support/
 
 - **Minimal frontend** — only 2 runtime dependencies (`lottie-web` for TGS stickers, `qrcode`).
 - **Dedicated Signal sidecar** — `presage` and the main app's SQLCipher require different `libsqlite3-sys` versions, so Signal runs as an isolated child process over `stdio` JSON.
-- **Non-blocking Signal worker** — all network operations (typing, receipts, reactions, edits, polls, stickers, sends) pass through a single ordered queue with per-command timeouts; reconnects and pings run in the background; retries reuse a fixed client timestamp so recipients deduplicate automatically.
+- **Signal connectivity** — the worker queues sends and reuses the timestamp on retry to reduce duplicates. It tries to reconnect after wake or a closed receive stream. An unlinked device needs a new QR link.
 
 ---
 
 ## 📦 Installation
 
-1. Download [**Sam-AIO_0.2.7_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.7/Sam-AIO_0.2.7_aarch64.dmg) directly or browse all versions on [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
-2. Open the `.dmg` and drag **Sam-AIO.app** into **Applications**.
+1. Download [**Sam-AIO_0.2.8_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg) directly or browse all versions on [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
+2. Quit Sam-AIO, open the `.dmg` and drag **Sam-AIO.app** into **Applications**. When upgrading, replace the app and leave the profile directories untouched.
 
-> [!TIP]
-> Ad-hoc signed builds (not Apple-notarized) may trigger macOS Gatekeeper on first launch.
-> **No Terminal needed:** open app → **Done** → **System Settings → Privacy & Security** → **Open Anyway** (one-time).
-> **Or via Terminal:** `xattr -cr /Applications/Sam-AIO.app`
+> [!NOTE]
+> This release uses ad hoc signing and has not been notarized by Apple. Install from a trusted source and check the SHA-256 digest on the release page.
+
+### Telegram setup
+
+Both the DMG and source builds require a local `~/Library/Application Support/Sam-AIO-Developer/api.conf` file on each Mac that uses Telegram. Starting with v0.2.8, the app reads the file at runtime. The installer excludes Telegram API credentials. Keep your existing file when upgrading.
+
+Get your application credentials from [my.telegram.org/apps](https://my.telegram.org/apps). Create the directory if needed and save `api_id` on line 1 and `api_hash` on line 2 as plain text. Set file permissions to `0600` and restart Sam-AIO. Keep the file private.
 
 ---
 
@@ -189,27 +202,21 @@ User data lives strictly outside the app bundle (`~/Library/Application Support/
 
 **Prerequisites:** macOS 12+ · Xcode Command Line Tools · Rust stable (Edition 2024) · Node.js 20+ · `brew install cmake`
 
-<details>
-<summary><b>Optional: Telegram & QQ Mail setup</b></summary>
-
-<br />
-
-- **Telegram:** obtain `api_id` + `api_hash` at [my.telegram.org/apps](https://my.telegram.org/apps) and save them on 2 lines in `~/Library/Application Support/Sam-AIO-Developer/api.conf` (`chmod 600`). `build.rs` embeds them at compile time without ever committing them to git.
-- **QQ Mail:** place `qqmail-cli` at `~/.local/bin/qqmail-cli`; `build.rs` bundles it automatically as a sidecar.
-
-</details>
+For Telegram, follow [Telegram setup](#telegram-setup). To bundle QQ Mail, place `qqmail-cli` at `~/.local/bin/qqmail-cli` before building.
 
 ```bash
-npm install
-npm run tauri dev                      # run in dev mode
-
-npx tsc --noEmit -p . && npm run build # typecheck + bundle frontend
-(cd src-tauri && cargo test)           # 48 backend tests
-(cd signal-worker && cargo test)       # 16 Signal worker tests
-(cd src-tauri && cargo audit)          # RustSec vulnerability scan
-
-npm run tauri build                    # build .app + .dmg (LTO + strip)
+npm ci
+npx tsc --noEmit -p . && npm run build
+node --test tests/sam_tools.test.mjs
+(cd src-tauri && cargo test --locked)
+(cd signal-worker && cargo test --locked)
+npm audit
+(cd src-tauri && cargo audit)
+(cd signal-worker && cargo audit)
+npm run tauri build
 ```
+
+**482 checks passed** for v0.2.8, covering 60 backend tests, 58 Signal tests, 13 local SamUNC tests, 308 Zalo App tests, 38 Zalo Core tests and 5 Sam-Tool tests. The default commands above run a subset. Messaging tests used fixtures and simulated queues. Eight Zalo App tests requiring live accounts were skipped.
 
 Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, and `APPLE_TEAM_ID` before running `npm run tauri build` — Tauri handles signing and notarization automatically.
 
@@ -232,12 +239,13 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 │   ├── zalo_tools.ts       # Zalo tools & photo albums
 │   ├── telegram_media.ts   # media, Lottie stickers, lightbox
 │   ├── qqmail.ts           # two-pane QQ Mail reader
-│   └── sam_tools.ts        # 111 offline utilities
+│   └── sam_tools.ts        # 117 utilities
 ├── signal-worker/          # Signal sidecar (sam-signal)
-│   ├── src/{main,groups,media,transfer}.rs
+│   ├── src/{main,groups,media,transfer,upload}.rs
+│   ├── src/{samunc,samunc_switch,group_ai,banter,vietnamese}.rs
 │   └── vendor/libsignal-service-rs/  # per-recipient 429 group cooldown patch
 └── src-tauri/              # Rust backend (Tauri v2)
-    ├── build.rs            # builds sam-signal, bundles qqmail-cli & Telegram API config
+    ├── build.rs            # builds sam-signal, bundles qqmail-cli
     ├── capabilities/       # IPC restricted strictly to shell UI
     ├── tauri.conf.json     # CSP, bundle, externalBin sidecars
     ├── zalux/              # Zalo protocol core (derived from zalux-r)
@@ -256,6 +264,7 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 
 | Version | Highlights |
 | :--- | :--- |
+| **0.2.8** | Signal upload progress and resume, optional SamUNC, Telegram file drops, voice note and Sam-Tool fixes, tighter IPC checks. |
 | **0.2.7** | Group mentions across four platforms, WhatsApp history recovery, Telegram group links and media fixes. |
 | **0.2.6** | Signal uploads two files concurrently, reconnects automatically and releases the database after an unexpected app exit. Updated chat and Sam-Tool interfaces. |
 | **0.2.5** | Per-recipient **HTTP 429 cooldown** inside `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, honors `Retry-After` `PT600S`, skips cooling-down group members with zero `get_pre_key` spam or stalls) · stop blind 500ms retries on `RateLimitExceeded` |

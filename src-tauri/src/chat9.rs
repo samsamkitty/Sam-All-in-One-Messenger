@@ -57,6 +57,70 @@ pub(crate) fn emit(event: &str, data: Value) {
         std::process::exit(0);
     }
 }
+// The worker reads asynchronously after IPC returns. Keep the private file
+// until the next age-based cleanup, but never copy audio into the JSON pipe.
+fn prepare_voice(detail: &mut Value, dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    const LIMIT: usize = 16 * 1024 * 1024;
+    const TOO_LARGE: &str = "Ghi âm vượt 16 MiB";
+    let Some(Value::String(encoded)) = detail.as_object_mut().and_then(|d| d.remove("base64")) else {
+        return Err("Thiếu dữ liệu ghi âm".into());
+    };
+    if encoded.len() > LIMIT.div_ceil(3) * 4 {
+        return Err(TOO_LARGE.into());
+    }
+    let bytes = STANDARD.decode(encoded).map_err(|_| "Dữ liệu ghi âm không hợp lệ")?;
+    if bytes.is_empty() {
+        return Err("Ghi âm trống".into());
+    }
+    if bytes.len() > LIMIT {
+        return Err(TOO_LARGE.into());
+    }
+    let mime = detail["mime"].as_str().unwrap_or_default();
+    let suffix = if mime.contains("mp4") || mime.contains("m4a") {
+        ".m4a"
+    } else if mime.contains("ogg") {
+        ".ogg"
+    } else {
+        ".webm"
+    };
+    let err = |e: std::io::Error| e.to_string();
+    std::fs::create_dir_all(dir).map_err(err)?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(err)?;
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().starts_with("voice-")
+                && entry.metadata().and_then(|m| m.modified()).is_ok_and(|t| t < cutoff)
+            {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+    let mut file = tempfile::Builder::new().prefix("voice-").suffix(suffix).tempfile_in(dir).map_err(err)?;
+    file.write_all(&bytes).map_err(err)?;
+    let (_, path) = file.keep().map_err(|e| err(e.error))?;
+    detail["voice"] = json!(true);
+    Ok(path)
+}
+
+#[test]
+fn voice_is_private_unique_and_sent_by_path_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let prepare = |data: &mut Value| prepare_voice(data, dir.path());
+    let mut detail = json!({"base64":"YWJj", "mime":"audio/mp4", "replyTs":42});
+    let mut other = detail.clone();
+    let path = prepare(&mut detail).unwrap();
+    assert_ne!(path, prepare(&mut other).unwrap());
+    assert_eq!(path.extension().unwrap(), "m4a");
+    assert_eq!(std::fs::read(&path).unwrap(), b"abc");
+    assert_eq!(std::fs::metadata(path).unwrap().permissions().mode() & 0o077, 0);
+    assert_eq!(detail, json!({"voice":true, "mime":"audio/mp4", "replyTs":42}));
+    for mut bad in [json!({}), json!({"base64":""}), json!({"base64":"!"})] {
+        assert!(prepare(&mut bad).is_err());
+    }
+}
+
 #[tauri::command]
 pub async fn sam_chat(
     webview: Webview,
@@ -88,35 +152,25 @@ pub async fn sam_chat(
     }
     tauri::async_runtime::spawn_blocking(move||->Result<Value,String>{
  let err=|e:std::io::Error|e.to_string();
+ let mut data = data;
+ let voice_path = if matches!(op.as_str(), "signalVoice" | "waVoice") {
+     let detail = data.get_mut("detail").ok_or("Thiếu dữ liệu ghi âm")?;
+     Some(prepare_voice(detail, &std::env::temp_dir().join("sam-aio-voice"))?)
+ } else {
+     None
+ };
  let mut request=json!({"op":op,"seq":data["seq"],"id":data["id"],"text":data["text"],"before":data["before"],"detail":data["detail"],"input":data["input"]});
+ if let Some(path) = voice_path {
+     request["op"] = json!("file");
+     if op == "waVoice" {
+         request["path"] = json!(path);
+     } else {
+         request["paths"] = json!([path]);
+     }
+ }
  if op=="tgInlineFile" {
     let encoded=data["detail"]["base64"].as_str().ok_or("Thiếu dữ liệu media")?;
-    if encoded.len() > (2 * 1024 * 1024 + 2) / 3 * 4 { return Err("Media dán vượt 2 MiB".into()); }
- }
- if op=="signalVoice" || op=="waVoice" {
-    use base64::Engine;
-    let encoded=data["detail"]["base64"].as_str().ok_or("Thiếu dữ liệu ghi âm")?;
-    if encoded.len() > (16 * 1024 * 1024 + 2) / 3 * 4 { return Err("Ghi âm vượt 16 MiB".into()); }
-    let bytes=base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_|"Dữ liệu ghi âm không hợp lệ")?;
-    let mime=data["detail"]["mime"].as_str().unwrap_or("audio/webm");
-    let ext=if mime.contains("mp4")||mime.contains("m4a"){"m4a"}else if mime.contains("ogg"){"ogg"}else{"webm"};
-    let dir=std::env::temp_dir().join("sam-aio-voice");
-    std::fs::create_dir_all(&dir).map_err(err)?;
-    let _=std::fs::set_permissions(&dir,std::fs::Permissions::from_mode(0o700));
-    if let Ok(entries)=std::fs::read_dir(&dir) {
-        let cutoff=std::time::SystemTime::now()-std::time::Duration::from_secs(7200);
-        for e in entries.flatten() {
-            if e.metadata().and_then(|m|m.modified()).is_ok_and(|t|t<cutoff) { let _=std::fs::remove_file(e.path()); }
-        }
-    }
-    let stamp=chrono::Local::now().format("%Y%m%d-%H%M%S%.3f");
-    let path=dir.join(format!("voice-{stamp}.{ext}"));
-    std::fs::write(&path,&bytes).map_err(err)?;
-    let _=std::fs::set_permissions(&path,std::fs::Permissions::from_mode(0o600));
-    request["op"]=json!("file");
-    if op=="waVoice" { request["path"]=json!(path.to_string_lossy()); } else { request["paths"]=json!([path.to_string_lossy()]); }
-    if !request["detail"].is_object() { request["detail"]=json!({}); }
-    request["detail"]["voice"]=json!(true);
+    if encoded.len() > (2_usize * 1024 * 1024).div_ceil(3) * 4 { return Err("Media dán vượt 2 MiB".into()); }
  }
  if op=="waImport"{
  let out=Command::new("/usr/bin/osascript").args(["-e",r#"POSIX path of (choose file with prompt "Chọn bản xuất WhatsApp (.txt hoặc .zip)")"#]).output().map_err(err)?;
@@ -267,7 +321,7 @@ return paths"#);
  if batch.is_empty()&&w.child.try_wait().map_err(err)?.is_some(){workers.remove(&profile);return Err("Tiến trình đã đóng. Bấm Kết nối lại.".into())}
  return Ok(json!(batch))
  }
- if !matches!(op.as_str(),"clearHistory"|"people"|"newPeer"|"tgIntro"|"tgAddContact"|"signalInviteLink"|"signalPollCreate"|"signalPollVote"|"signalPollEnd"|"signalStickerPacks"|"signalStickerImg"|"signalSendSticker"|"signalStories"|"signalStoryView"|"signalVoice"|"signalGroupMembers"|"signalGroupCreate"|"signalGroupRename"|"signalGroupAdd"|"signalGroupRemove"|"signalGroupLeave"|"signalGroupJoin"|"tgPollCreate"|"tgPollVote"|"tgTranslate"|"tgSearchGlobal"|"tgSaved"|"tgScheduled"|"tgScheduledSendNow"|"tgScheduledDelete"|"tgDraft"|"tgTtl"|"tgSessions"|"tgSessionKill"|"tgStories"|"tgSavedGifs"|"tgSendGif"|"tgPeerMeta"|"waCreate"|"waJoin"|"waInvite"|"waEdit"|"waDelete"|"waArchive"|"waUnread"|"waPollCreate"|"waGroupInfo"|"waGroupRename"|"waGroupRemove"|"waGroupPromote"|"waGroupDemote"|"waGroupLeave"|"waGroupInviteLink"|"waEphemeral"|"waBlock"|"waVoice"|"zTools"|"waImport"|"waGroups"|"waMedia"|"waRecover"|"waHistory"|"zaloSticker"|"zaloPhoto"|"signalMedia"|"tgMedia"|"tgMiniApp"|"tgInlineFile"|"tgCancel"|"tgEdit"|"tgDelete"|"tgPinMessage"|"tgJump"|"tgForward"|"tgUnread"|"tgArchive"|"tgInfo"|"tgJoin"|"tgResolveLink"|"tgLeave"|"tgStickers"|"tgStickerPacks"|"tgCreateChat"|"tgTopics"|"tgThread"|"tgThreadSend"|"tgFolders"|"tgInvite"|"tgKick"|"tgInlineQuery"|"tgInlineSend"|"tgSendSticker"|"botMenu"|"botCallback"|"botLink"|"password"|"list"|"avatar"|"open"|"history"|"file"|"send"|"logout"|"signin"|"typing"|"read"|"pin"|"unpin"|"edit"|"delete"|"threadPin"|"threadArchive"|"threadMute"|"unread"|"mute"|"star"|"react"|"recall"|"forward"|"alias"|"remind"|"pollCreate"|"groupCreate"|"invite"|"search"|"stickers"|"sticker"|"thumb"|"preview"|"save"){return Err("Lệnh không hợp lệ".into())}
+ if !matches!(op.as_str(),"samuncSet"|"clearHistory"|"people"|"newPeer"|"tgIntro"|"tgAddContact"|"signalInviteLink"|"signalPollCreate"|"signalPollVote"|"signalPollEnd"|"signalStickerPacks"|"signalStickerImg"|"signalSendSticker"|"signalStories"|"signalStoryView"|"signalVoice"|"signalGroupMembers"|"signalGroupCreate"|"signalGroupRename"|"signalGroupAdd"|"signalGroupRemove"|"signalGroupLeave"|"signalGroupJoin"|"tgPollCreate"|"tgPollVote"|"tgTranslate"|"tgSearchGlobal"|"tgSaved"|"tgScheduled"|"tgScheduledSendNow"|"tgScheduledDelete"|"tgDraft"|"tgTtl"|"tgSessions"|"tgSessionKill"|"tgStories"|"tgSavedGifs"|"tgSendGif"|"tgPeerMeta"|"waCreate"|"waJoin"|"waInvite"|"waEdit"|"waDelete"|"waArchive"|"waUnread"|"waPollCreate"|"waGroupInfo"|"waGroupRename"|"waGroupRemove"|"waGroupPromote"|"waGroupDemote"|"waGroupLeave"|"waGroupInviteLink"|"waEphemeral"|"waBlock"|"waVoice"|"zTools"|"waImport"|"waGroups"|"waMedia"|"waRecover"|"waHistory"|"zaloSticker"|"zaloPhoto"|"signalMedia"|"tgMedia"|"tgMiniApp"|"tgInlineFile"|"tgCancel"|"tgEdit"|"tgDelete"|"tgPinMessage"|"tgJump"|"tgForward"|"tgUnread"|"tgArchive"|"tgInfo"|"tgJoin"|"tgResolveLink"|"tgLeave"|"tgStickers"|"tgStickerPacks"|"tgCreateChat"|"tgTopics"|"tgThread"|"tgThreadSend"|"tgFolders"|"tgInvite"|"tgKick"|"tgInlineQuery"|"tgInlineSend"|"tgSendSticker"|"botMenu"|"botCallback"|"botLink"|"password"|"list"|"avatar"|"open"|"history"|"file"|"send"|"logout"|"signin"|"typing"|"read"|"pin"|"unpin"|"edit"|"delete"|"threadPin"|"threadArchive"|"threadMute"|"unread"|"mute"|"star"|"react"|"recall"|"forward"|"alias"|"remind"|"pollCreate"|"groupCreate"|"invite"|"search"|"stickers"|"sticker"|"thumb"|"preview"|"save"){return Err("Lệnh không hợp lệ".into())}
  let sent = w
      .child
      .stdin

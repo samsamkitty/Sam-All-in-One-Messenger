@@ -64,8 +64,13 @@ function plain(value: string) {
   return node.innerHTML;
 }
 
-async function printTool(html: string) {
+function clearPrint() {
+  window.removeEventListener("afterprint", clearPrint);
   document.getElementById("sam-print")?.remove();
+}
+
+async function printTool(html: string) {
+  clearPrint();
   const page = document.createElement("section");
   page.id = "sam-print";
   page.innerHTML = `<style>#sam-print{display:none}@media print{
@@ -74,9 +79,9 @@ async function printTool(html: string) {
   }</style>` + html;
   document.body.append(page);
   await new Promise(requestAnimationFrame);
+  window.addEventListener("afterprint", clearPrint);
   try { await window.__TAURI__.core.invoke("sam_print"); }
-  catch (err) { page.remove(); throw err; }
-  window.addEventListener("afterprint", () => page.remove(), {once:true});
+  catch (err) { clearPrint(); throw err; }
 }
 
 export interface SamToolItem {
@@ -88,9 +93,14 @@ export interface SamToolItem {
 }
 
 // ==================== TIỆN ÍCH CỐT LÕI ====================
-function viReadNumber(numStr: string): string {
-  const clean = numStr.replace(/[^\d]/g, "");
-  if (!clean) return "Vui lòng nhập dãy số hợp lệ.";
+function moneyDigits(value: string): string {
+  const clean = value.trim().replace(/^0+(?=\d)/, "");
+  if (!/^\d+$/.test(clean)) throw Error("Vui lòng nhập số tiền nguyên không âm.");
+  if (clean.length > 18) throw Error("Số tiền tối đa 18 chữ số.");
+  return clean;
+}
+
+function viReadNumber(clean: string): string {
   if (clean === "0") return "Không đồng";
   const digits = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
   const units = ["", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ"];
@@ -241,7 +251,7 @@ function makeUnitTool(
   };
 }
 
-// ==================== DANH SÁCH 112 CÔNG CỤ ====================
+// ==================== DANH SÁCH CÔNG CỤ ====================
 export const SAM_TOOLS: SamToolItem[] = [
   // ==================== 1. VIỆT NAM (12) ====================
   {
@@ -250,7 +260,11 @@ export const SAM_TOOLS: SamToolItem[] = [
     title: "Đọc số tiền thành chữ",
     desc: "Chuyển đổi dãy số thành chữ tiếng Việt chuẩn quy tắc kế toán, hóa đơn và hợp đồng.",
     render: makeTextTool("Nhập số tiền (ví dụ: 125500000)...", [
-      { label: "Đọc thành chữ", fn: (v) => viReadNumber(v) },
+      { label: "Đọc thành chữ", fn: (v) => {
+        const amount = v.trim().replace(/\s*(?:VNĐ|VND|đ|₫)$/i, "");
+        const digits = /^\d{1,3}(?:[.,\s]\d{3})+$/.test(amount) ? amount.replace(/\D/g, "") : amount;
+        return viReadNumber(moneyDigits(digits));
+      } },
     ]),
   },
   {
@@ -572,7 +586,9 @@ export const SAM_TOOLS: SamToolItem[] = [
       `;
       el.querySelector("#rc-print")!.addEventListener("click", () => {
         const name = (el.querySelector("#rc-name") as HTMLInputElement).value || "Khách hàng";
-        const amt = Number((el.querySelector("#rc-amt") as HTMLInputElement).value) || 0;
+        let amt: string;
+        try { amt = moneyDigits(el.querySelector<HTMLInputElement>("#rc-amt")!.value); }
+        catch (error) { window.alert(String(error)); return; }
         const desc = (el.querySelector("#rc-desc") as HTMLInputElement).value || "Thanh toán";
         void printTool(`
           <div style="font-family:sans-serif;max-width:650px;margin:40px auto;padding:32px;border:1px solid #333;">
@@ -581,8 +597,8 @@ export const SAM_TOOLS: SamToolItem[] = [
             <hr/>
             <p><strong>Họ tên người nộp:</strong> ${plain(name)}</p>
             <p><strong>Nội dung:</strong> ${plain(desc)}</p>
-            <p><strong>Số tiền:</strong> ${amt.toLocaleString("vi-VN")} VNĐ</p>
-            <p><strong>Bằng chữ:</strong> <em>${viReadNumber(String(amt))}</em></p>
+            <p><strong>Số tiền:</strong> ${BigInt(amt).toLocaleString("vi-VN")} VNĐ</p>
+            <p><strong>Bằng chữ:</strong> <em>${viReadNumber(amt)}</em></p>
             <div style="display:flex;justify-content:space-between;margin-top:50px;">
               <div><strong>Người nộp tiền</strong></div><div><strong>Người lập phiếu</strong></div>
             </div>
@@ -1782,18 +1798,28 @@ export const SAM_TOOLS: SamToolItem[] = [
         <div class="st-row"><button class="st-btn-run" id="pw-gen">Tạo mật khẩu</button><button class="st-btn-sec" id="pw-save">Lưu Ghi chú</button></div>
         <div id="pw-out" class="st-output-box"></div>
       `;
+      const output = el.querySelector<HTMLElement>("#pw-out")!;
+      const save = el.querySelector<HTMLButtonElement>("#pw-save")!;
       const run = () => {
-        const len = Number((el.querySelector("#pw-len") as HTMLInputElement).value) || 20;
-        const cnt = Number((el.querySelector("#pw-cnt") as HTMLInputElement).value) || 5;
+        const len = Number(el.querySelector<HTMLInputElement>("#pw-len")!.value);
+        const cnt = Number(el.querySelector<HTMLInputElement>("#pw-cnt")!.value);
+        save.disabled = true;
+        if (!Number.isInteger(len) || len < 8 || len > 64 || !Number.isInteger(cnt) || cnt < 1 || cnt > 20) {
+          output.textContent = "Nhập độ dài từ 8 đến 64 ký tự và số lượng từ 1 đến 20. Chỉ dùng số nguyên.";
+          return;
+        }
         const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-+=";
-        el.querySelector("#pw-out")!.textContent = Array.from({ length: cnt }, () => {
+        output.textContent = Array.from({ length: cnt }, () => {
           const arr = new Uint32Array(len);
           crypto.getRandomValues(arr);
           return Array.from(arr, (x) => chars[x % chars.length]).join("");
         }).join("\n");
+        save.disabled = false;
       };
       el.querySelector("#pw-gen")!.addEventListener("click", run);
-      el.querySelector("#pw-save")!.addEventListener("click", () => saveToNote(el.querySelector("#pw-out")!.textContent || ""));
+      save.addEventListener("click", () => {
+        if (!save.disabled && output.textContent) saveToNote(output.textContent);
+      });
       run();
     },
   },

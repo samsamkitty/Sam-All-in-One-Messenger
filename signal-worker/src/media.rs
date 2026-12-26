@@ -25,7 +25,7 @@ fn mime(a: &AttachmentPointer) -> String {
 fn pointers(
     d: &DataMessage,
 ) -> impl Iterator<Item = (Option<&AttachmentPointer>, &'static str, Option<usize>)> {
-    let files = d.attachments.iter().filter_map(|a| {
+    let files = d.attachments.iter().map(|a| {
         let kind = match mime(a).as_str() {
             "image/jpeg" | "image/jpg" | "image/png" | "image/webp" | "image/gif"
             | "image/avif" | "image/heic" | "image/heif" | "image/apng" => "photo",
@@ -34,7 +34,7 @@ fn pointers(
             }
             _ => "file",
         };
-        Some((Some(a), kind, None))
+        (Some(a), kind, None)
     });
     let sticker = d.sticker.iter().map(|s| (s.data.as_ref(), "sticker", None));
     let previews = d

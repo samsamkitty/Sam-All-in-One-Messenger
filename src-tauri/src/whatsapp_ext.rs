@@ -333,12 +333,10 @@ pub(super) async fn handle_op(
             let my_pn = client.pn().map(|j| j.to_non_ad_string()).unwrap_or_default();
             let contacts: std::collections::HashMap<String, String> = with_db(db, |db| {
                 let mut stmt = db.prepare("SELECT chat,name FROM contacts")?;
-                let mut map = std::collections::HashMap::new();
-                for row in stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
-                    if let Ok((k, v)) = row {
-                        map.insert(k, v);
-                    }
-                }
+                let map: std::collections::HashMap<_, _> = stmt
+                    .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?
+                    .flatten()
+                    .collect();
                 Ok(map)
             })
             .unwrap_or_default();

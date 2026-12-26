@@ -112,3 +112,92 @@ mod tests {
         assert!(!super::granted("/Users/x/.ssh/id_rsa"));
     }
 }
+
+// WebKit sometimes supplies only File bytes. Keep each file in its own private
+// directory so duplicate names survive, and never accept a destination path.
+struct Staged {
+    _dir: tempfile::TempDir,
+    path: PathBuf,
+    file: std::fs::File,
+    remaining: u64,
+}
+static STAGED: LazyLock<Mutex<HashMap<u32, Staged>>> = LazyLock::new(Default::default);
+static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+impl Staged {
+    fn new(name: &str, size: u64) -> Result<Self, String> {
+        if std::path::Path::new(name).file_name() != Some(std::ffi::OsStr::new(name))
+            || name.contains(['/', '\\', '\0', '\r', '\n']) || !(1..=2_000_000_000).contains(&size)
+        {
+            return Err("Tên hoặc dung lượng tệp không hợp lệ".into());
+        }
+        let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let path = dir.path().join(name);
+        let file = std::fs::File::create_new(&path).map_err(|e| e.to_string())?;
+        Ok(Self { _dir: dir, path, file, remaining: size })
+    }
+
+    fn append(&mut self, bytes: &[u8]) -> Result<Option<String>, String> {
+        use std::io::Write;
+        if bytes.is_empty() || bytes.len() > 1024 * 1024 || bytes.len() as u64 > self.remaining {
+            return Err("Dữ liệu tệp không hợp lệ".into());
+        }
+        self.file.write_all(bytes).map_err(|e| e.to_string())?;
+        self.remaining -= bytes.len() as u64;
+        if self.remaining != 0 { return Ok(None); }
+        let path = self.path.to_string_lossy().into_owned();
+        grant(std::slice::from_ref(&path));
+        Ok(Some(path))
+    }
+}
+
+#[tauri::command]
+pub async fn stage_drop(webview: tauri::Webview, name: String, size: u64) -> Result<u32, String> {
+    crate::sam_signal::shell(&webview)?;
+    let mut files = STAGED.lock().map_err(|_| "Tệp đang bận")?;
+    if files.len() >= 30 { return Err("Tối đa 30 tệp".into()); }
+    let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    files.insert(id, Staged::new(&name, size)?);
+    Ok(id)
+}
+
+#[tauri::command]
+pub async fn drop_chunk(webview: tauri::Webview, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
+    crate::sam_signal::shell(&webview)?;
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err("Thiếu dữ liệu".into()); };
+    let id = u32::from_le_bytes(body.get(..4).ok_or("Thiếu mã tệp")?.try_into().unwrap());
+    STAGED.lock().map_err(|_| "Tệp đang bận")?.get_mut(&id).ok_or("Tệp đã đóng")?.append(&body[4..])
+}
+
+#[tauri::command]
+pub async fn release_drop(webview: tauri::Webview, ids: Vec<u32>) -> Result<(), String> {
+    crate::sam_signal::shell(&webview)?;
+    let mut files = STAGED.lock().map_err(|_| "Tệp đang bận")?;
+    for id in ids { files.remove(&id); }
+    Ok(())
+}
+
+pub fn clear_drops() {
+    if let Ok(mut files) = STAGED.lock() { files.clear(); }
+}
+
+#[cfg(test)]
+mod drop_tests {
+    use super::*;
+    #[test]
+    fn chunks_are_private_until_complete() {
+        assert!(Staged::new("../secret", 1).is_err());
+        assert!(Staged::new("empty", 0).is_err());
+        let mut f = Staged::new("ảnh 1.png", 4).unwrap();
+        let other = Staged::new("ảnh 1.png", 4).unwrap();
+        assert_ne!(f.path, other.path);
+        assert!(f.append(b"ab").unwrap().is_none());
+        assert!(!granted(f.path.to_str().unwrap()));
+        assert!(f.append(b"cde").is_err());
+        let path = f.append(b"cd").unwrap().unwrap();
+        assert!(granted(&path));
+        assert_eq!(std::fs::read(&path).unwrap(), b"abcd");
+        drop(f);
+        assert!(!std::path::Path::new(&path).exists());
+    }
+}

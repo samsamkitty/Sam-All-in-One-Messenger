@@ -87,9 +87,6 @@ fn config() -> Result<(i32, String)> {
             }
         }
     }
-    if let (Some(id), Some(hash)) = (option_env!("SAM_TG_API_ID"), option_env!("SAM_TG_API_HASH")) {
-        return parse_api_pair(id, hash);
-    }
     anyhow::bail!("Thiếu cấu hình Telegram API")
 }
 fn login_update(u: UpdatesLike) -> bool {
@@ -623,12 +620,12 @@ fn message_row(m: &Message, read_max: i32) -> Value {
     };
     let tg = media.as_ref().and_then(attachments::describe);
     let file = media.as_ref().and_then(attachments::file);
-    let notice = service(&m);
+    let notice = service(m);
     let tg_poll = ext::poll_data(m);
     let text = if tg.is_some() || file.is_some() || tg_poll.is_some() {
         m.text()
     } else {
-        preview(&m)
+        preview(m)
     };
     json!({"mid":format!("{:010}",m.id()),"from":if m.outgoing(){"me"}else{"peer"},"sender":m.sender().and_then(|p|p.name()).unwrap_or_default(),"ts":m.date().as_millisecond(),"markup":markup(m.reply_markup()),"links":links,"notice":notice,"file":file,"tg":tg,"tgPoll":tg_poll,"text":text,"msg_type":"text","web":web,"reactions":reactions,"album":m.grouped_id().map(|id|id.to_string()),"replyMid":m.reply_to_message_id().map(|id|format!("{id:010}")),"pinned":m.pinned(),"seen":m.outgoing() && m.id()<=read_max})
 }

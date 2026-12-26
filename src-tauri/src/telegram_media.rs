@@ -159,7 +159,7 @@ pub(super) async fn upload_inline(c: &Client, d: &Dialog, q: &Value) -> Result<(
     let detail = &q["detail"];
     let encoded = detail["base64"].as_str().context("Thiếu dữ liệu media.")?;
     ensure!(
-        encoded.len() <= (2 * 1024 * 1024 + 2) / 3 * 4,
+        encoded.len() <= (2_usize * 1024 * 1024).div_ceil(3) * 4,
         "Media vượt 2 MiB."
     );
     let bytes = STANDARD.decode(encoded)?;

@@ -22,7 +22,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{
-    webview::WebviewBuilder, window::WindowBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize,
+    webview::WebviewBuilder, window::WindowBuilder, AppHandle, LogicalPosition, LogicalSize,
     Manager, State, Webview, WebviewUrl, WindowEvent,
 };
 use sam_signal::shell;
@@ -402,30 +402,48 @@ mod clip;
 /// Forward native drops to the chat UI. Drags that carry only image data
 /// (some screenshot thumbnails) are written to a temp PNG first.
 fn forward_drop(shell: &tauri::Webview, drop: &tauri::DragDropEvent) {
-    use tauri::DragDropEvent::{Drop, Enter, Leave};
-    let (kind, paths) = match drop {
-        Enter { paths, .. } => ("enter", paths.clone()),
-        Drop { paths, .. } if paths.is_empty() => ("drop", clip::drag_files()),
-        Drop { paths, .. } => ("drop", paths.clone()),
-        Leave => ("leave", Vec::new()),
+    use tauri::DragDropEvent::{Drop, Enter, Leave, Over};
+    let (kind, position, paths) = match drop {
+        Enter { position, .. } | Over { position } => ("over", Some(position), Vec::new()),
+        Drop { paths, position } => ("drop", Some(position), if paths.is_empty() { clip::drag_files() } else { paths.clone() }),
+        Leave => ("leave", None, Vec::new()),
         _ => return,
     };
     let paths: Vec<String> = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
     if kind == "drop" {
         clip::grant(&paths);
     }
-    let _ = shell.emit("sam-drag-drop", serde_json::json!({ "kind": kind, "paths": paths }));
+    // Wry's macOS draggingLocation is already in window points, even on Retina.
+    let payload = serde_json::json!({ "kind": kind, "paths": paths, "position": position });
+    if shell.eval(format!("window.dispatchEvent(new CustomEvent('sam-drag-drop',{{detail:{payload}}}))")).is_err() {
+        eprintln!("Could not deliver drag event to shell");
+    }
 }
 /// The shell may only ever show the bundled UI (or the Vite dev server).
 fn local_ui(url: &tauri::Url) -> bool {
-    let app = matches!(url.scheme(), "tauri" | "http" | "https")
-        && matches!(url.host_str(), Some("localhost" | "tauri.localhost"));
-    let dev = cfg!(debug_assertions)
-        && url.scheme() == "http"
-        && url.host_str() == Some("127.0.0.1")
-        && url.port() == Some(1426);
-    app || dev
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    // WKWebView uses the custom Tauri scheme. Loopback HTTP belongs to Vite only.
+    let origin = (url.scheme(), url.host_str(), url.port());
+    origin == ("tauri", Some("localhost"), None)
+        || (cfg!(debug_assertions) && origin == ("http", Some("127.0.0.1"), Some(1426)))
 }
+
+#[test]
+fn shell_only_accepts_bundled_origin_or_debug_vite() {
+    let allowed = |url| local_ui(&tauri::Url::parse(url).unwrap());
+    assert!(allowed("tauri://localhost/index.html#chat"));
+    assert_eq!(allowed("http://127.0.0.1:1426/"), cfg!(debug_assertions));
+    for url in [
+        "http://localhost:1426/", "https://localhost/", "http://tauri.localhost/",
+        "http://127.0.0.1:1427/", "tauri://localhost:1426/",
+        "tauri://name@localhost/", "https://example.org/",
+    ] {
+        assert!(!allowed(url), "{url}");
+    }
+}
+
 /// Owner-only access for everything this process and its workers create.
 #[cfg(unix)]
 fn private_umask() {
@@ -518,20 +536,12 @@ fn main() {
                 .min_inner_size(960.0, 640.0)
                 .build()?;
 
-            let shell = win.add_child(
+            win.add_child(
                 WebviewBuilder::new("shell", WebviewUrl::App("index.html".into()))
                     .on_navigation(local_ui),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(1360.0, 860.0),
             )?;
-            // Child webviews report drops as WebviewEvent, not WindowEvent.
-            let drop_target = shell.clone();
-            shell.on_webview_event(move |event| {
-                if let tauri::WebviewEvent::DragDrop(drop) = event {
-                    forward_drop(&drop_target, drop);
-                }
-            });
-
             let handle = app.handle().clone();
             win.on_window_event(move |event| {
                 if let WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } = event {
@@ -544,6 +554,7 @@ fn main() {
 
         .manage(std::sync::Arc::new(sam_chat::Chats::default()))
         .invoke_handler(tauri::generate_handler![
+            clip::stage_drop, clip::drop_chunk, clip::release_drop,
             get_accounts,
             add_account,
             launch_mac_app,
@@ -562,7 +573,15 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            if let tauri::RunEvent::WebviewEvent { label, event: tauri::WebviewEvent::DragDrop(drop), .. } = &event {
+                if label == "shell" {
+                    if let Some(shell) = app.get_webview(label) {
+                        forward_drop(&shell, drop);
+                    }
+                }
+            }
             if matches!(event, tauri::RunEvent::Exit) {
+                clip::clear_drops();
                 app.state::<std::sync::Arc<sam_chat::Chats>>().clear();
             }
         });

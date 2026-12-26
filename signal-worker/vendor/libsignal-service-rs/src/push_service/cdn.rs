@@ -1,16 +1,18 @@
 use std::{
     collections::HashMap,
-    io::{self, Read, SeekFrom},
+    io::{self, Read},
 };
 
+use bytes::Bytes;
 use futures::TryStreamExt;
 use reqwest::{
     header::{CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, RANGE},
     multipart::Part,
     Method, StatusCode,
 };
-use serde::Deserialize;
-use tracing::{debug, trace};
+use std::time::{Duration, Instant};
+
+use tracing::debug;
 use url::Url;
 
 use crate::{
@@ -20,36 +22,137 @@ use crate::{
 
 use super::{PushService, ServiceError};
 
-type Progress = std::sync::Arc<dyn Fn(u64, u64) + Send + Sync>;
+#[derive(Clone, Copy)]
+pub enum UploadEvent {
+    Stage(&'static str, Duration),
+    Attempt(u32),
+    Retry(u32, &'static str, Option<u16>, u64),
+    Offset(u64, u64),
+    Progress(u64, u64),
+}
+type Progress = std::sync::Arc<dyn Fn(UploadEvent) + Send + Sync>;
 tokio::task_local! { static UPLOAD_PROGRESS: Progress; }
 
 pub async fn with_upload_progress<F: std::future::Future>(
-    report: impl Fn(u64, u64) + Send + Sync + 'static,
+    report: impl Fn(UploadEvent) + Send + Sync + 'static,
     upload: F,
 ) -> F::Output {
     UPLOAD_PROGRESS.scope(std::sync::Arc::new(report), upload).await
 }
 
-fn upload_body(buf: Vec<u8>, total: u64) -> reqwest::Body {
-    // Hyper polls the stream in a separate task. Capture the callback now.
-    let Ok(report) = UPLOAD_PROGRESS.try_with(Clone::clone) else {
-        return buf.into();
+pub(crate) fn report_upload(event: UploadEvent) {
+    let _ = UPLOAD_PROGRESS.try_with(|report| report(event));
+}
+
+pub fn retryable_upload(error: &ServiceError) -> bool {
+    let status = match error {
+        ServiceError::Http(e) => match e.status() {
+            Some(s) => s,
+            None => {
+                return e.is_timeout()
+                    || e.is_connect()
+                    || e.is_request()
+                    || e.is_body()
+            }
+        },
+        ServiceError::UnhandledResponseCode { status, .. } => *status,
+        ServiceError::IO(_)
+        | ServiceError::Timeout { .. }
+        | ServiceError::WsClosing { .. }
+        | ServiceError::WsError(_) => return true,
+        _ => return false,
     };
-    let mut data = bytes::Bytes::from(buf);
-    let mut last = 0;
-    reqwest::Body::wrap_stream(futures::stream::poll_fn(move |_| {
-        if data.is_empty() {
-            return std::task::Poll::Ready(None);
+    matches!(status.as_u16(), 408 | 409 | 500 | 502 | 503 | 504)
+}
+
+pub async fn retry_upload<T>(
+    mut attempt: impl AsyncFnMut(u32) -> Result<T, ServiceError>,
+) -> Result<T, ServiceError> {
+    // Give an offline connection time to return. A responding server gets
+    // at most three attempts. Never retry authorization or throttling errors.
+    const BACKOFF: [u64; 9] = [1, 3, 6, 10, 15, 20, 20, 20, 20];
+    let mut server_errors = 0;
+    for n in 1.. {
+        report_upload(UploadEvent::Attempt(n));
+        match attempt(n).await {
+            Err(e) if retryable_upload(&e) => {
+                let status = match &e {
+                    ServiceError::Http(e) => e.status().map(|s| s.as_u16()),
+                    ServiceError::UnhandledResponseCode { status, .. } => {
+                        Some(status.as_u16())
+                    }
+                    _ => None,
+                };
+                let cause = match &e {
+                    ServiceError::Timeout { reason } => *reason,
+                    ServiceError::Http(e) if e.is_timeout() => "http_timeout",
+                    ServiceError::Http(e) if e.is_connect() => "connect",
+                    _ if status.is_some() => "http",
+                    _ => "connection_interrupted",
+                };
+                if status.is_some() || matches!(cause, "CDN idle" | "http_timeout" | "upload form") {
+                    server_errors += 1;
+                    if server_errors >= 3 {
+                        return Err(e);
+                    }
+                }
+                let Some(&wait) = BACKOFF.get(n as usize - 1) else {
+                    return Err(e);
+                };
+                report_upload(UploadEvent::Retry(n, cause, status, wait));
+                tokio::time::sleep(Duration::from_secs(wait)).await;
+            }
+            result => return result,
         }
-        let chunk = data.split_to(data.len().min(64 * 1024));
-        let sent = total.saturating_sub(data.len() as u64);
-        let percent = sent * 100 / total.max(1);
-        if percent > last {
-            report(sent, total);
-            last = percent;
+    }
+    unreachable!()
+}
+
+// A request may outlive the body stream while the CDN confirms the upload.
+// Keep the watch sender alive so that this phase gets the same idle deadline.
+async fn transfer(
+    request: reqwest::RequestBuilder,
+    mut data: Bytes,
+    total: u64,
+    idle: Duration,
+) -> Result<reqwest::Response, ServiceError> {
+    let report = UPLOAD_PROGRESS.try_with(Clone::clone).ok();
+    let (tick, mut progress) = tokio::sync::watch::channel(None);
+    let body_tick = tick.clone();
+    let mut last = Instant::now();
+    let body =
+        reqwest::Body::wrap_stream(futures::stream::poll_fn(move |_| {
+            if data.is_empty() {
+                return std::task::Poll::Ready(None);
+            }
+            let chunk = data.split_to(data.len().min(64 * 1024));
+            body_tick.send_replace(data.is_empty().then(Instant::now));
+            if data.is_empty() || last.elapsed() >= Duration::from_millis(250) {
+                if let Some(report) = &report {
+                    report(UploadEvent::Progress(
+                        total - data.len() as u64,
+                        total,
+                    ));
+                }
+                last = Instant::now();
+            }
+            std::task::Poll::Ready(Some(Ok::<_, io::Error>(chunk)))
+        }));
+    let started = Instant::now();
+    let send = request.body(body).send();
+    tokio::pin!(send);
+    let result = loop {
+        tokio::select! {
+            response = &mut send => break response.and_then(reqwest::Response::error_for_status).map_err(ServiceError::from),
+            _ = progress.changed() => {},
+            _ = tokio::time::sleep(idle) => break Err(ServiceError::Timeout { reason: "CDN idle" }),
         }
-        std::task::Poll::Ready(Some(Ok::<_, io::Error>(chunk)))
-    }))
+    };
+    if let Some(done) = *progress.borrow() {
+        report_upload(UploadEvent::Stage("body",done.duration_since(started)));
+        report_upload(UploadEvent::Stage("cdn_ack",done.elapsed()));
+    }
+    result
 }
 
 #[derive(Debug, serde::Deserialize, Default)]
@@ -88,20 +191,6 @@ pub struct AttachmentUploadForm {
     pub signed_upload_location: Url,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AttachmentDigest {
-    pub digest: Vec<u8>,
-    pub incremental_digest: Option<Vec<u8>>,
-    pub incremental_mac_chunk_size: u64,
-}
-
-#[derive(Debug)]
-pub struct ResumeInfo {
-    pub content_range: Option<String>,
-    pub content_start: u64,
-}
-
 pub struct AttachmentDownload<R> {
     pub stream: R,
     pub content_length: Option<u64>,
@@ -118,15 +207,15 @@ impl PushService {
         let path = match ptr.attachment_identifier.as_ref() {
             Some(AttachmentIdentifier::CdnId(id)) => {
                 format!("attachments/{}", id)
-            },
+            }
             Some(AttachmentIdentifier::CdnKey(key)) => {
                 format!("attachments/{}", key)
-            },
+            }
             None => {
                 return Err(ServiceError::InvalidFrame {
                     reason: "no attachment identifier in pointer",
                 });
-            },
+            }
         };
         self.get_from_cdn(ptr.cdn_number(), &path).await
     }
@@ -156,20 +245,15 @@ impl PushService {
                     None => {
                         tracing::warn!("invalid Content-Length header");
                         None
-                    },
+                    }
                 }
-            },
+            }
             None => None,
         };
-        let response_stream = response
-            .bytes_stream()
-            .map_err(io::Error::other)
-            .into_async_read();
+        let response_stream =
+            response.bytes_stream().map_err(io::Error::other).into_async_read();
 
-        Ok(AttachmentDownload {
-            stream: response_stream,
-            content_length,
-        })
+        Ok(AttachmentDownload { stream: response_stream, content_length })
     }
 
     #[tracing::instrument(skip(self), level=tracing::Level::TRACE)]
@@ -218,134 +302,22 @@ impl PushService {
             .parse()?)
     }
 
-    #[tracing::instrument(skip(self))]
-    async fn get_attachment_resume_info_cdn2(
-        &mut self,
-        resumable_url: &Url,
-        content_length: u64,
-    ) -> Result<ResumeInfo, ServiceError> {
-        let response = self
-            .request(
-                Method::PUT,
-                Endpoint::cdn_url(2, resumable_url),
-                HttpAuthOverride::Unidentified,
-            )?
-            .header(CONTENT_RANGE, format!("bytes */{content_length}"))
-            .send()
-            .await?
-            .error_for_status()?;
-
-        let status = response.status();
-
-        if status.is_success() {
-            Ok(ResumeInfo {
-                content_range: None,
-                content_start: content_length,
-            })
-        } else if status == StatusCode::PERMANENT_REDIRECT {
-            let offset =
-                match response.headers().get(RANGE) {
-                    Some(range) => range
-                        .to_str()
-                        .map_err(|_| ServiceError::InvalidFrame {
-                            reason: "invalid format for Range HTTP header",
-                        })?
-                        .split('-')
-                        .nth(1)
-                        .ok_or(ServiceError::InvalidFrame {
-                            reason:
-                                "invalid value format for Range HTTP header",
-                        })?
-                        .parse::<u64>()
-                        .map_err(|_| ServiceError::InvalidFrame {
-                            reason:
-                                "invalid number format for Range HTTP header",
-                        })?
-                        + 1,
-                    None => 0,
-                };
-
-            Ok(ResumeInfo {
-                content_range: Some(format!(
-                    "bytes {}-{}/{}",
-                    offset,
-                    content_length - 1,
-                    content_length
-                )),
-                content_start: offset,
-            })
-        } else {
-            Err(ServiceError::InvalidFrame {
-                reason: "failed to get resumable upload data from CDN2",
-            })
-        }
-    }
-
-    #[tracing::instrument(skip(self))]
-    async fn get_attachment_resume_info_cdn3(
-        &mut self,
-        resumable_url: &Url,
-        headers: &HashMap<String, String>,
-    ) -> Result<ResumeInfo, ServiceError> {
-        let mut request = self
-            .request(
-                Method::HEAD,
-                Endpoint::cdn_url(3, resumable_url),
-                HttpAuthOverride::Unidentified,
-            )?
-            .header("Tus-Resumable", "1.0.0");
-
-        for (key, value) in headers {
-            request = request.header(key, value);
-        }
-
-        let response = request.send().await?.error_for_status()?;
-
-        let upload_offset = response
-            .headers()
-            .get("upload-offset")
-            .ok_or(ServiceError::InvalidFrame {
-                reason: "no Upload-Offset header in response",
-            })?
-            .to_str()
-            .map_err(|_| ServiceError::InvalidFrame {
-                reason: "invalid upload-offset header bytes in HTTP response",
-            })?
-            .parse()
-            .map_err(|_| ServiceError::InvalidFrame {
-                reason: "invalid integer value for Upload-Offset header",
-            })?;
-
-        Ok(ResumeInfo {
-            content_range: None,
-            content_start: upload_offset,
-        })
-    }
-
-    /// Upload attachment
-    ///
-    /// Returns attachment ID and the attachment digest
-    #[tracing::instrument(skip(self, headers, content))]
     pub(crate) async fn upload_attachment_v4(
         &mut self,
-        cdn_id: u32,
-        resumable_url: &Url,
-        content_length: u64,
-        headers: HashMap<String, String>,
-        content: impl std::io::Read + std::io::Seek + Send,
-    ) -> Result<AttachmentDigest, ServiceError> {
-        if cdn_id == 2 {
-            self.upload_to_cdn2(resumable_url, content_length, content)
-                .await
-        } else {
-            self.upload_to_cdn3(
-                resumable_url,
-                &headers,
-                content_length,
-                content,
-            )
-            .await
-        }
+        form: &AttachmentUploadForm,
+        url: &Url,
+        contents: Bytes,
+    ) -> Result<(), ServiceError> {
+        let endpoint = Endpoint::cdn_url(form.cdn, url).into_url(&self.cfg)?;
+        upload_resumable(
+            &self.upload_client,
+            form.cdn,
+            endpoint,
+            &form.headers,
+            contents,
+            Duration::from_secs(60),
+        )
+        .await
     }
 
     #[tracing::instrument(skip(self, upload_attributes, reader))]
@@ -357,9 +329,7 @@ impl PushService {
         mut reader: impl Read + Send,
     ) -> Result<(), ServiceError> {
         let mut buf = Vec::new();
-        reader
-            .read_to_end(&mut buf)
-            .expect("infallible Read instance");
+        reader.read_to_end(&mut buf).expect("infallible Read instance");
 
         // Amazon S3 expects multipart fields in a very specific order
         // DO NOT CHANGE THIS (or do it, but feel the wrath of the gods)
@@ -394,107 +364,108 @@ impl PushService {
 
         Ok(())
     }
+}
 
-    #[tracing::instrument(skip(self, content))]
-    async fn upload_to_cdn2(
-        &mut self,
-        resumable_url: &Url,
-        content_length: u64,
-        mut content: impl std::io::Read + std::io::Seek + Send,
-    ) -> Result<AttachmentDigest, ServiceError> {
-        let resume_info = self
-            .get_attachment_resume_info_cdn2(resumable_url, content_length)
-            .await?;
-
-        let mut digester =
-            crate::digeststream::DigestingReader::new(&mut content);
-
-        let mut buf = Vec::new();
-        digester.read_to_end(&mut buf)?;
-
-        trace!("digested content");
-
-        let mut request = self.upload_client.request(
-            Method::PUT,
-            Endpoint::cdn_url(2, resumable_url).into_url(&self.cfg)?,
-        );
-
-        if let Some(content_range) = resume_info.content_range {
-            request = request.header(CONTENT_RANGE, content_range);
+/// Probe the existing session and send only the unacknowledged ciphertext.
+/// The caller resolves the service endpoint and retains the full-file digest.
+pub async fn upload_resumable(
+    client: &reqwest::Client,
+    cdn: u32,
+    endpoint: Url,
+    headers: &HashMap<String, String>,
+    contents: Bytes,
+    idle: Duration,
+) -> Result<(), ServiceError> {
+    let total = contents.len() as u64;
+    let started = Instant::now();
+    let probe = match cdn {
+        2 => client
+            .put(endpoint.clone())
+            .header(CONTENT_LENGTH, "0")
+            .header(CONTENT_RANGE, format!("bytes */{total}")),
+        3 => {
+            let mut req =
+                client.head(endpoint.clone()).header("Tus-Resumable", "1.0.0");
+            for (k, v) in headers {
+                req = req.header(k, v);
+            }
+            req
         }
-
-        request.header(CONTENT_LENGTH, buf.len())
-            .body(upload_body(buf, content_length))
-            .send().await?.error_for_status()?;
-
-        Ok(AttachmentDigest {
-            digest: digester.finalize(),
-            incremental_digest: None,
-            incremental_mac_chunk_size: 0,
-        })
+        _ => return Err(ServiceError::UnknownCdnVersion(cdn)),
+    };
+    let response = probe.timeout(idle).send().await;
+    report_upload(UploadEvent::Stage("probe", started.elapsed()));
+    let response = response?.error_for_status()?;
+    let invalid =
+        || ServiceError::InvalidFrame { reason: "invalid CDN resume response" };
+    let offset = match cdn {
+        2 if response.status().is_success() => total,
+        2 if response.status() == StatusCode::PERMANENT_REDIRECT => {
+            match response.headers().get(RANGE) {
+                None => 0,
+                Some(value) => value
+                    .to_str()
+                    .ok()
+                    .and_then(|v| v.strip_prefix("bytes=0-"))
+                    .and_then(|v| v.parse::<u64>().ok())
+                    .and_then(|v| v.checked_add(1))
+                    .ok_or_else(invalid)?,
+            }
+        }
+        3 if response.status().is_success() => response
+            .headers()
+            .get("Upload-Offset")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<u64>().ok())
+            .ok_or_else(invalid)?,
+        _ => return Err(invalid()),
+    };
+    // A deferred tus length is supplied exactly once.
+    let deferred = response.headers().get("Upload-Length").is_none();
+    drop(response);
+    if offset > total {
+        return Err(ServiceError::InvalidFrame {
+            reason: "CDN offset beyond attachment",
+        });
+    }
+    report_upload(UploadEvent::Offset(offset, total));
+    if offset == total {
+        return Ok(());
     }
 
-    #[tracing::instrument(skip(self, content))]
-    async fn upload_to_cdn3(
-        &mut self,
-        resumable_url: &Url,
-        headers: &HashMap<String, String>,
-        content_length: u64,
-        mut content: impl std::io::Read + std::io::Seek + Send,
-    ) -> Result<AttachmentDigest, ServiceError> {
-        let resume_info = self
-            .get_attachment_resume_info_cdn3(resumable_url, headers)
-            .await?;
-
-        trace!(?resume_info, "got resume info");
-
-        if resume_info.content_start == content_length {
-            let mut digester =
-                crate::digeststream::DigestingReader::new(&mut content);
-            let mut buf = Vec::new();
-            digester.read_to_end(&mut buf)?;
-            return Ok(AttachmentDigest {
-                digest: digester.finalize(),
-                incremental_digest: None,
-                incremental_mac_chunk_size: 0,
-            });
+    let mut request = if cdn == 2 {
+        client.put(endpoint).header(
+            CONTENT_RANGE,
+            format!("bytes {offset}-{}/{total}", total - 1),
+        )
+    } else {
+        let mut req = client.patch(endpoint);
+        for (k, v) in headers {
+            req = req.header(k, v);
         }
-
-        let mut digester =
-            crate::digeststream::DigestingReader::new(&mut content);
-        digester.seek(SeekFrom::Start(resume_info.content_start))?;
-
-        let mut buf = Vec::new();
-        digester.read_to_end(&mut buf)?;
-
-        trace!("digested content");
-
-        let mut request = self.upload_client.request(
-            Method::PATCH,
-            Endpoint::cdn(3, resumable_url.path()).into_url(&self.cfg)?,
-        );
-
-        for (key, value) in headers {
-            request = request.header(key, value);
-        }
-
-        request
+        req = req
             .header("Tus-Resumable", "1.0.0")
-            .header("Upload-Offset", resume_info.content_start)
-            .header("Upload-Length", buf.len())
-            .header(CONTENT_TYPE, "application/offset+octet-stream")
-            .header(CONTENT_LENGTH, buf.len())
-            .body(upload_body(buf, content_length))
-            .send()
-            .await?
-            .error_for_status()?;
-
-        trace!("attachment uploaded");
-
-        Ok(AttachmentDigest {
-            digest: digester.finalize(),
-            incremental_digest: None,
-            incremental_mac_chunk_size: 0,
-        })
+            .header("Upload-Offset", offset)
+            .header(CONTENT_TYPE, "application/offset+octet-stream");
+        if offset == 0 && deferred {
+            req = req.header("Upload-Length", total);
+        }
+        req
+    };
+    request = request.header(CONTENT_LENGTH, total - offset);
+    let started = Instant::now();
+    let result =
+        transfer(request, contents.slice(offset as usize..), total, idle).await;
+    report_upload(UploadEvent::Stage("transfer", started.elapsed()));
+    let response = result?;
+    if !response.status().is_success()
+        || (cdn == 3
+            && response.headers().get("upload-offset").is_some_and(|v| {
+                v.to_str().ok().and_then(|v| v.parse::<u64>().ok())
+                    != Some(total)
+            }))
+    {
+        return Err(ServiceError::IO(io::ErrorKind::UnexpectedEof.into()));
     }
+    Ok(())
 }
