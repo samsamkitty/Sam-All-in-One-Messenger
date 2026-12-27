@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="public/sam-messenger.svg" alt="" width="96" height="96" />
+<img src="assets/banner.svg" alt="" width="100%" />
 
 <h1>Sam Messenger</h1>
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.8_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.9_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-security-model)
@@ -32,7 +32,7 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 
 </div>
 
-## Latest source updates
+## What’s new in v0.2.9
 
 - **Sam Messenger** is the new app name. The blue S logo appears above conversation search and on the macOS app icon.
 - **Industrial interface** pairs graphite panels with steel-toned dividers and blue selection accents. Account tabs and utility buttons share a compact bottom bar with unread counts and drag-to-reorder account tabs. Press `⌘K` to focus conversation search.
@@ -189,13 +189,12 @@ Profiles and account data live outside the application bundle in `~/Library/Appl
 
 ## 📦 Installation
 
-1. Download [**Sam-AIO_0.2.8_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg) directly or browse all versions on [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
-2. Quit Sam-AIO, open the `.dmg` and drag **Sam-AIO.app** into **Applications**. When upgrading, replace the app and leave the profile directories untouched.
 
-The published DMG installs **Sam-AIO.app**. [Build from source](#-build-from-source) for **Sam Messenger.app** with the updates above. Both use the same local data directory.
+1. Download [**Sam-Messenger_0.2.9_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg) for Apple Silicon (macOS 12+). The [release page](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.9) also lists the [SHA-256 file](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg.sha256).
+2. Quit Sam Messenger, open the DMG and drag **Sam Messenger.app** to **Applications**. Replace the existing copy when prompted. The upgrade uses the existing profiles, notes and SamUNC configuration.
 
 > [!NOTE]
-> This release uses ad hoc signing and has not been notarized by Apple. Install from a trusted source and check the SHA-256 digest on the release page.
+> The app uses ad hoc signing and has not been notarized by Apple.
 
 ### Telegram setup
 
@@ -236,7 +235,7 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 │   ├── workflows/signal-ci.yml   # macOS CI: tests, release build & Signal QR smoke test
 │   └── signal-smoke.py           # empty-profile Signal link-QR smoke check
 ├── assets/
-│   ├── banner.svg         # original artwork
+│   ├── banner.svg         # project banner
 │   ├── architecture.svg
 │   └── architecture.en.svg
 ├── index.html
@@ -271,6 +270,7 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 
 | Version | Highlights |
 | :--- | :--- |
+| **0.2.9** | Sam Messenger name and logo, industrial UI, bottom account tabs, and editable notes with custom titles. |
 | **0.2.8** | Signal upload progress and resume, optional SamUNC, Telegram file drops, voice note and Sam-Tool fixes, tighter IPC checks. |
 | **0.2.7** | Group mentions across four platforms, WhatsApp history recovery, Telegram group links and media fixes. |
 | **0.2.6** | Signal uploads two files concurrently, reconnects automatically and releases the database after an unexpected app exit. Updated chat and Sam-Tool interfaces. |

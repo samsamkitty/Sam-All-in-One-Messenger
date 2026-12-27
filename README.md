@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="public/sam-messenger.svg" alt="" width="96" height="96" />
+<img src="assets/banner.svg" alt="" width="100%" />
 
 <h1>Sam Messenger</h1>
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.8_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.9_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
@@ -32,7 +32,7 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 
 </div>
 
-## Cập nhật mới trên mã nguồn
+## Có gì mới trong v0.2.9
 
 - **Sam Messenger** là tên mới của ứng dụng. Logo S xanh xuất hiện phía trên ô tìm hội thoại và trên biểu tượng app macOS.
 - **Giao diện industrial** dùng nền graphite, đường chia màu thép và điểm nhấn xanh. Các tab tài khoản và nút tiện ích nằm chung một hàng dưới cùng, có số tin chưa đọc và hỗ trợ kéo để đổi thứ tự tab. Nhấn `⌘K` để tìm hội thoại.
@@ -189,13 +189,12 @@ Hồ sơ và dữ liệu tài khoản được lưu riêng ngoài gói ứng d�
 
 ## 📦 Cài đặt
 
-1. Tải trực tiếp [**Sam-AIO_0.2.8_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
-2. Thoát Sam-AIO, mở `.dmg` và kéo **Sam-AIO.app** vào **Applications**. Khi nâng cấp, chọn thay thế ứng dụng và giữ nguyên các thư mục dữ liệu.
 
-DMG đã phát hành cài **Sam-AIO.app**. Để dùng **Sam Messenger.app** với các cập nhật ở trên, xem [Build từ source](#-build-từ-source). Cả hai bản dùng chung thư mục dữ liệu cục bộ.
+1. Tải [**Sam-Messenger_0.2.9_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg) cho Apple Silicon (macOS 12 trở lên). [Trang phát hành](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.9) có kèm [tệp SHA-256](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg.sha256).
+2. Thoát Sam Messenger, mở DMG và kéo **Sam Messenger.app** vào **Applications**. Chọn thay thế khi được hỏi. Bản nâng cấp dùng lại hồ sơ, ghi chú và cấu hình SamUNC hiện có.
 
 > [!NOTE]
-> Bản DMG được ký ad hoc và chưa được Apple công chứng. Chỉ cài từ nguồn bạn tin cậy và đối chiếu SHA-256 trên trang phát hành.
+> Ứng dụng được ký ad hoc và chưa qua công chứng Apple.
 
 ### Thiết lập Telegram
 
@@ -236,7 +235,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 │   ├── workflows/signal-ci.yml   # CI macOS: test, release build & smoke test Signal
 │   └── signal-smoke.py           # kiểm thử kết nối lấy QR Signal trên hồ sơ trống
 ├── assets/
-│   ├── banner.svg         # ảnh bìa cũ
+│   ├── banner.svg         # ảnh bìa dự án
 │   ├── architecture.svg
 │   └── architecture.en.svg
 ├── index.html
@@ -271,6 +270,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
+| **0.2.9** | Tên và logo Sam Messenger, giao diện industrial, tab tài khoản dưới cùng và ghi chú có thể sửa với tiêu đề tự đặt. |
 | **0.2.8** | Tải tệp Signal có tiến độ và tiếp tục khi mạng gián đoạn, SamUNC tùy chọn, kéo thả Telegram, cải thiện ghi âm, Sam-Tool và kiểm tra quyền IPC. |
 | **0.2.7** | Gợi ý @ trong nhóm trên bốn nền tảng, đồng bộ WhatsApp, mở liên kết Telegram và sửa lỗi gửi ảnh, video. |
 | **0.2.6** | Signal tải song song hai tệp, tự kết nối lại và giải phóng DB khi app thoát đột ngột. Cập nhật giao diện chat và Sam-Tool. |
