@@ -37,13 +37,13 @@ pub struct AppState {
 }
 
 fn chat_bounds(win_w: f64, win_h: f64, note_open: bool) -> (LogicalPosition<f64>, LogicalSize<f64>) {
-    let left_panel = 64.0;
     let top = if cfg!(target_os = "macos") { 34.0 } else { 0.0 };
-    let bottom = if note_open { (win_h * 0.24).clamp(164.0, 208.0) } else { 0.0 };
-    let width = (win_w - left_panel).max(1.0);
+    // Match the bottom navigation and notes rows in styles.css.
+    let notes = if note_open { (win_h * 0.24).clamp(164.0, 208.0) } else { 0.0 };
+    let bottom = 56.0 + notes;
     (
-        LogicalPosition::new(left_panel, top),
-        LogicalSize::new(width, (win_h - top - bottom).max(1.0)),
+        LogicalPosition::new(0.0, top),
+        LogicalSize::new(win_w.max(1.0), (win_h - top - bottom).max(1.0)),
     )
 }
 
@@ -164,7 +164,7 @@ fn mac_bundle(platform: &str) -> Option<&'static str> {
 fn launch_mac_app(webview: Webview, platform: String) -> Result<(), String> {
     shell(&webview)?;
     if !cfg!(target_os = "macos") {
-        return Err("Chỉ mở được từ Sam-AIO trên macOS".into());
+        return Err("Chỉ mở được từ Sam Messenger trên macOS".into());
     }
     let bundle = mac_bundle(&platform).ok_or("Ứng dụng không được hỗ trợ")?;
     let result = std::process::Command::new("/usr/bin/open")
@@ -340,7 +340,7 @@ fn get_notes(webview: Webview, db: State<DbState>) -> Result<Vec<Note>, String> 
     shell(&webview)?;
     let conn = db.0.lock().unwrap();
     let mut stmt = conn
-        .prepare("SELECT id, source, content, pinned, created_at FROM notes ORDER BY pinned DESC, id DESC")
+        .prepare("SELECT id, source, content, created_at FROM notes ORDER BY id DESC")
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |r| {
@@ -348,12 +348,22 @@ fn get_notes(webview: Webview, db: State<DbState>) -> Result<Vec<Note>, String> 
                 id: r.get(0)?,
                 source: r.get(1)?,
                 content: r.get(2)?,
-                pinned: r.get::<_, i64>(3)? != 0,
-                created_at: r.get(4)?,
+                created_at: r.get(3)?,
             })
         })
         .map_err(|e| e.to_string())?;
     rows.collect::<rusqlite::Result<Vec<_>>>().map_err(|e| e.to_string())
+}
+
+fn note_content(content: &str) -> Result<&str, String> {
+    let content = content.trim();
+    if content.is_empty() {
+        return Err("Nhập nội dung ghi chú.".into());
+    }
+    if content.chars().count() > 20_000 {
+        return Err("Ghi chú quá dài (tối đa 20.000 ký tự)".into());
+    }
+    Ok(content)
 }
 
 #[tauri::command]
@@ -363,10 +373,8 @@ fn add_note(webview: Webview, db: State<DbState>, source: String, content: Strin
     if content.is_empty() {
         return Ok(());
     }
-    if content.chars().count() > 20_000 {
-        return Err("Ghi chú quá dài (tối đa 20.000 ký tự)".into());
-    }
-    let source = label(&source, 40).unwrap_or_else(|_| "Ghi chú".into());
+    let content = note_content(content)?;
+    let source = label(&source, 120).unwrap_or_else(|_| "Ghi chú".into());
     let conn = db.0.lock().unwrap();
     let now = Local::now().format("%d/%m %H:%M").to_string();
     conn.execute(
@@ -378,11 +386,19 @@ fn add_note(webview: Webview, db: State<DbState>, source: String, content: Strin
 }
 
 #[tauri::command]
-fn toggle_pin_note(webview: Webview, db: State<DbState>, id: i64) -> Result<(), String> {
+fn update_note(webview: Webview, db: State<DbState>, id: i64, source: String, content: String) -> Result<(), String> {
     shell(&webview)?;
+    let content = note_content(&content)?;
+    let source = label(&source, 120).unwrap_or_else(|_| "Ghi chú".into());
     let conn = db.0.lock().unwrap();
-    conn.execute("UPDATE notes SET pinned = 1 - pinned WHERE id = ?1", params![id])
-        .map_err(|e| e.to_string())?;
+    let updated = conn.execute(
+        "UPDATE notes SET source = ?1, content = ?2 WHERE id = ?3",
+        params![source, content, id],
+    )
+    .map_err(|e| e.to_string())?;
+    if updated == 0 {
+        return Err("Không tìm thấy ghi chú.".into());
+    }
     Ok(())
 }
 
@@ -478,7 +494,7 @@ fn harden_tree(dir: &std::path::Path, depth: u8) {
     }
 }
 
-/// Exit sub-workers cleanly if Sam-AIO dies unexpectedly so SQLite locks never stay orphaned.
+/// Exit sub-workers cleanly if Sam Messenger dies unexpectedly so SQLite locks never stay orphaned.
 #[cfg(unix)]
 fn watch_parent() {
     let parent = std::os::unix::process::parent_id();
@@ -488,6 +504,22 @@ fn watch_parent() {
             std::process::exit(0);
         }
     });
+}
+
+#[cfg(target_os = "macos")]
+fn set_dock_icon() {
+    use objc2::{AllocAnyThread, MainThreadMarker};
+    use objc2_app_kit::{NSApplication, NSImage};
+    use objc2_foundation::NSData;
+
+    let Some(main) = MainThreadMarker::new() else {
+        return;
+    };
+    let data = NSData::with_bytes(include_bytes!("../icons/dock.png"));
+    if let Some(icon) = NSImage::initWithData(NSImage::alloc(), &data) {
+        // SAFETY: AppKit receives a non-null image on the main thread.
+        unsafe { NSApplication::sharedApplication(main).setApplicationIconImage(Some(&icon)) };
+    }
 }
 
 fn main() {
@@ -531,7 +563,7 @@ fn main() {
             });
 
             let win = WindowBuilder::new(app, "main")
-                .title("Sam-AIO")
+                .title("Sam Messenger")
                 .inner_size(1360.0, 860.0)
                 .min_inner_size(960.0, 640.0)
                 .build()?;
@@ -567,12 +599,16 @@ fn main() {
             set_modal_open,
             get_notes,
             add_note,
-            toggle_pin_note,
+            update_note,
             delete_note,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if matches!(event, tauri::RunEvent::Ready) {
+                set_dock_icon();
+            }
             if let tauri::RunEvent::WebviewEvent { label, event: tauri::WebviewEvent::DragDrop(drop), .. } = &event {
                 if label == "shell" {
                     if let Some(shell) = app.get_webview(label) {

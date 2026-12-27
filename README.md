@@ -1,9 +1,8 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Sam-AIO — All-in-One Native Desktop Messenger, Mail & Offline Utilities" width="100%" />
+<img src="public/sam-messenger.svg" alt="" width="96" height="96" />
 
-<br />
-<br />
+<h1>Sam Messenger</h1>
 
 [![Download DMG](https://img.shields.io/badge/Download-v0.2.8_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
@@ -22,7 +21,7 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 </p>
 
 <p>
-  <a href="#-vì-sao-sam-aio">Vì sao</a> &nbsp;·&nbsp;
+  <a href="#-vì-sao-sam-messenger">Vì sao</a> &nbsp;·&nbsp;
   <a href="#-tính-năng">Tính năng</a> &nbsp;·&nbsp;
   <a href="#-mô-hình-bảo-mật">Bảo mật</a> &nbsp;·&nbsp;
   <a href="#-kiến-trúc">Kiến trúc</a> &nbsp;·&nbsp;
@@ -33,7 +32,13 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 
 </div>
 
-## Có gì mới trong v0.2.8
+## Cập nhật mới trên mã nguồn
+
+- **Sam Messenger** là tên mới của ứng dụng. Logo S xanh xuất hiện phía trên ô tìm hội thoại và trên biểu tượng app macOS.
+- **Giao diện industrial** dùng nền graphite, đường chia màu thép và điểm nhấn xanh. Các tab tài khoản và nút tiện ích nằm chung một hàng dưới cùng, có số tin chưa đọc và hỗ trợ kéo để đổi thứ tự tab. Nhấn `⌘K` để tìm hội thoại.
+- **Ghi chú nhanh** cho nhập tiêu đề tự do và sửa cả tiêu đề lẫn nội dung đã lưu. Ghi chú mới nhất hiện trước, có thể tìm kiếm, sao chép và xóa.
+
+## Những thay đổi đã phát hành trong v0.2.8
 
 - **Signal** hiển thị tiến độ, MB/s và thời gian còn lại khi gửi tệp. Thời hạn chờ được tính theo tiến độ. Nếu mạng gián đoạn, ứng dụng thử tiếp tục từ vị trí máy chủ xác nhận trong cùng phiên tải. Thoát ứng dụng sẽ kết thúc phiên.
 - **[SamUNC cho Signal](#samunc)** gom các tin liên tiếp của cùng người để trả lời một lần, kiểm tra câu lặp và hỗ trợ cấu hình từng nhóm. Mặc định tắt.
@@ -41,7 +46,7 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 - **Sam-Tool** đọc đúng số tiền có số 0 ở đầu, kiểm tra giới hạn 18 chữ số và độ dài mật khẩu, xóa nội dung khỏi giao diện khi đóng công cụ.
 - **Bảo mật** giới hạn nguồn gọi lệnh nội bộ trên macOS, lược bỏ chi tiết lỗi thô khỏi log Signal và cập nhật bốn gói Rust có phiên bản bị rút.
 
-| Nền tảng | Giới hạn gửi của Sam-AIO |
+| Nền tảng | Giới hạn gửi của Sam Messenger |
 | --- | --- |
 | Zalo | Ảnh 10 MiB, video và tệp thông thường 1 GiB mỗi tệp |
 | Telegram | 2 GB mỗi tệp gốc. Album gồm 2–10 ảnh, tối đa 10 MiB mỗi ảnh |
@@ -60,11 +65,11 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 </table>
 
 > [!NOTE]
-> Hỗ trợ **macOS Apple Silicon** (`aarch64`, macOS 12+). Gọi thoại/video bị cắt bỏ có chủ đích — Sam-AIO sinh ra để nhắn tin, gửi file và làm việc, không để ôm cả thế giới.
+> Hỗ trợ **macOS Apple Silicon** (`aarch64`, macOS 12+). Gọi thoại/video bị cắt bỏ có chủ đích — Sam Messenger sinh ra để nhắn tin, gửi file và làm việc, không để ôm cả thế giới.
 
 ---
 
-## ⚡ Vì sao Sam-AIO?
+## ⚡ Vì sao Sam Messenger?
 
 <table>
   <tr>
@@ -74,7 +79,7 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
     </td>
     <td width="50%" valign="top">
       <h4>🔐 Khóa từ IPC tới ổ đĩa</h4>
-      Sam-AIO kiểm tra nguồn gọi IPC, giới hạn quyền truy cập tệp và mã hóa cơ sở dữ liệu bằng <code>SQLCipher</code>.
+      Sam Messenger kiểm tra nguồn gọi IPC, giới hạn quyền truy cập tệp và mã hóa cơ sở dữ liệu bằng <code>SQLCipher</code>.
     </td>
   </tr>
   <tr>
@@ -83,8 +88,8 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
       Giao diện dùng <code>DocumentFragment</code>, lưu đệm hội thoại và tải trước khi rê chuột. Signal có hàng đợi gửi riêng.
     </td>
     <td width="50%" valign="top">
-      <h4>🎨 Obsidian Signal</h4>
-      Một giao diện tối duy nhất cho mọi nền tảng — <code>#0B0D10</code> · <code>#111419</code> · <code>#5E8BFF</code>. Kéo-thả, <code>⌘V</code> dán ảnh, trình xem album với dock zoom/xoay nổi dưới đáy.
+      <h4>🎨 Giao diện industrial</h4>
+      Nền graphite, đường chia màu thép và điểm nhấn xanh trên các màn hình chat tích hợp. Kéo-thả, <code>⌘V</code> dán ảnh, trình xem album với dock zoom/xoay nổi dưới đáy.
     </td>
   </tr>
 </table>
@@ -101,7 +106,7 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 | **WhatsApp** | `wa-rs` · Multi-Device | QR Multi-Device · đồng bộ + nhập `.txt`/`.zip` · reaction · sửa & thu hồi · chuyển tiếp · tìm kiếm · voice PTT · poll · tự hủy 24h/7d/90d · ghim / lưu trữ / chưa đọc · chặn · quản lý nhóm |
 | **Messenger** | WebView cô lập | `messenger.com` chạy riêng từng hồ sơ — đủ E2EE, gửi/nhận, ảnh/video, poll; **không có quyền IPC** vào app |
 | **QQ Mail** | `qqmail-cli` | Đọc thư 2 cột ngay trong app, lọc thư mục / chưa đọc / tiêu đề, mã ủy quyền nằm trong macOS Keychain |
-| **Ghi chú** | Rust + `SQLCipher` | Ghi nhanh theo nguồn, ghim, tìm tức thì, mã hóa cục bộ |
+| **Ghi chú** | Rust + `SQLCipher` | Tiêu đề nhập tự do, chỉnh sửa, tìm kiếm, sao chép và xóa, mã hóa cục bộ |
 
 <a id="samunc"></a>
 ### SamUNC cho Signal
@@ -138,7 +143,7 @@ Phần lớn công cụ xử lý dữ liệu ngay trên máy. VietQR gửi thôn
 
 ## 🛡 Mô hình bảo mật
 
-Sam-AIO chạy cả **trang web của bên thứ ba** (Messenger, ChatGPT, Gemini, DeepSeek, Drive) bên cạnh **tin nhắn riêng tư của bạn**. Thiết kế giả định trang ngoài là không đáng tin, và đặt nhiều lớp chặn giữa chúng với dữ liệu của bạn.
+Sam Messenger chạy cả **trang web của bên thứ ba** (Messenger, ChatGPT, Gemini, DeepSeek, Drive) bên cạnh **tin nhắn riêng tư của bạn**. Thiết kế giả định trang ngoài là không đáng tin, và đặt nhiều lớp chặn giữa chúng với dữ liệu của bạn.
 
 | Mối đe dọa | Bị chặn ở đâu |
 | :--- | :--- |
@@ -173,7 +178,7 @@ Hồ sơ và dữ liệu tài khoản được lưu riêng ngoài gói ứng d�
 ## 🏗 Kiến trúc
 
 <div align="center">
-  <img src="assets/architecture.svg" alt="Kiến trúc bảo mật và lõi Rust của Sam-AIO" width="100%" />
+  <img src="assets/architecture.svg" alt="Kiến trúc bảo mật và lõi Rust của Sam Messenger" width="100%" />
 </div>
 
 - **Frontend tối giản** — chỉ 2 thư viện runtime (`lottie-web` cho sticker, `qrcode`).
@@ -187,6 +192,8 @@ Hồ sơ và dữ liệu tài khoản được lưu riêng ngoài gói ứng d�
 1. Tải trực tiếp [**Sam-AIO_0.2.8_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg) hoặc xem toàn bộ các bản phát hành tại [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
 2. Thoát Sam-AIO, mở `.dmg` và kéo **Sam-AIO.app** vào **Applications**. Khi nâng cấp, chọn thay thế ứng dụng và giữ nguyên các thư mục dữ liệu.
 
+DMG đã phát hành cài **Sam-AIO.app**. Để dùng **Sam Messenger.app** với các cập nhật ở trên, xem [Build từ source](#-build-từ-source). Cả hai bản dùng chung thư mục dữ liệu cục bộ.
+
 > [!NOTE]
 > Bản DMG được ký ad hoc và chưa được Apple công chứng. Chỉ cài từ nguồn bạn tin cậy và đối chiếu SHA-256 trên trang phát hành.
 
@@ -194,7 +201,7 @@ Hồ sơ và dữ liệu tài khoản được lưu riêng ngoài gói ứng d�
 
 Cả bản DMG và bản tự build đều cần tệp `~/Library/Application Support/Sam-AIO-Developer/api.conf` trên từng máy để dùng Telegram. Từ v0.2.8, ứng dụng đọc thông tin này lúc chạy. Bộ cài không chứa thông tin API Telegram. Nếu đã có tệp hợp lệ, hãy giữ nguyên khi nâng cấp.
 
-Lấy thông tin ứng dụng từ [my.telegram.org/apps](https://my.telegram.org/apps). Tạo thư mục nếu cần, lưu `api_id` ở dòng 1 và `api_hash` ở dòng 2 dưới dạng văn bản thuần. Đặt quyền tệp `0600` rồi mở lại Sam-AIO. Không chia sẻ tệp này.
+Lấy thông tin ứng dụng từ [my.telegram.org/apps](https://my.telegram.org/apps). Tạo thư mục nếu cần, lưu `api_id` ở dòng 1 và `api_hash` ở dòng 2 dưới dạng văn bản thuần. Đặt quyền tệp `0600` rồi mở lại Sam Messenger. Không chia sẻ tệp này.
 
 ---
 
@@ -229,12 +236,12 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 │   ├── workflows/signal-ci.yml   # CI macOS: test, release build & smoke test Signal
 │   └── signal-smoke.py           # kiểm thử kết nối lấy QR Signal trên hồ sơ trống
 ├── assets/
-│   ├── banner.svg
+│   ├── banner.svg         # ảnh bìa cũ
 │   ├── architecture.svg
 │   └── architecture.en.svg
 ├── index.html
 ├── src/                    # Frontend TypeScript + CSS
-│   ├── main.ts             # rail, hồ sơ, hộp thư chung, ghi chú
+│   ├── main.ts             # thanh tab dưới, hồ sơ, hộp thư chung, ghi chú
 │   ├── zalo.ts             # UI chat chung (Zalo / Telegram / Signal / WhatsApp)
 │   ├── zalo_tools.ts       # tiện ích Zalo & album ảnh
 │   ├── telegram_media.ts   # media, sticker Lottie, lightbox
@@ -286,9 +293,9 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 ### Dự án & thư viện nguồn mở
 
-Sam-AIO đứng trên vai những người khổng lồ. Xin cảm ơn và tôn trọng đầy đủ các tác giả:
+Sam Messenger đứng trên vai những người khổng lồ. Xin cảm ơn và tôn trọng đầy đủ các tác giả:
 
-| Dự án / Thư viện | Tác giả / Nguồn | Vai trò trong Sam-AIO | Giấy phép gốc |
+| Dự án / Thư viện | Tác giả / Nguồn | Vai trò trong Sam Messenger | Giấy phép gốc |
 | :--- | :--- | :--- | :--- |
 | **[zalux-r](https://github.com/todo-laterx/zalux-r)** | Zalux contributors (`todo-laterx`) | Lõi giao thức & ứng dụng Zalo bằng Rust (`src-tauri/zalux/`, kế thừa từ `d4e486d` kèm bản vá tới `b731a62` — xem [NOTICE.md](src-tauri/zalux/NOTICE.md)). | `GPL-3.0-only` |
 | **[grammers](https://github.com/Lonami/grammers)** | Lonami & contributors (`v0.12.0`) | Thư viện MTProto thuần Rust cho Telegram (`grammers-client`, `grammers-session`). | `MIT` / `Apache-2.0` |
@@ -310,7 +317,7 @@ Sam-AIO đứng trên vai những người khổng lồ. Xin cảm ơn và tôn 
 ## ⚖ Giấy phép & miễn trừ
 
 - **Giấy phép:** [GNU GPL v3.0](LICENSE), tương thích với các thành phần copyleft bên trong (`zalux-r` `GPL-3.0-only`, `presage` / `libsignal` `AGPL-3.0` — xem [NOTICE.md](src-tauri/zalux/NOTICE.md)).
-- **Miễn trừ:** Sam-AIO là dự án độc lập, **không liên kết, tài trợ hay được chứng thực** bởi Zalo (VNG), Telegram, Signal Foundation, WhatsApp / Facebook (Meta) hay Tencent (QQ Mail). Mọi nhãn hiệu thuộc về chủ sở hữu tương ứng. Bạn tự chịu trách nhiệm khi dùng tài khoản cá nhân với phần mềm bên thứ ba.
+- **Miễn trừ:** Sam Messenger là dự án độc lập, **không liên kết, tài trợ hay được chứng thực** bởi Zalo (VNG), Telegram, Signal Foundation, WhatsApp / Facebook (Meta) hay Tencent (QQ Mail). Mọi nhãn hiệu thuộc về chủ sở hữu tương ứng. Bạn tự chịu trách nhiệm khi dùng tài khoản cá nhân với phần mềm bên thứ ba.
 
 <div align="center">
 <br />

@@ -31,7 +31,12 @@ function renderChatIcons(root: HTMLElement) {
     const label = button.closest(".z-shortcuts") ? button.textContent : "";
     button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
-    if (label) button.append(label);
+    if (label) {
+      const caption = document.createElement("span");
+      caption.className = "z-shortcut-label";
+      caption.textContent = label;
+      button.append(caption);
+    }
   }
 }
 
@@ -139,7 +144,12 @@ export class NativeChatView {
   private get = <T extends HTMLElement = HTMLElement>(sel: string) =>
     this.root.querySelector<T>(sel)!;
   private threads: Thread[] = [];
-  private current = "";
+  private currentId = "";
+  private get current() { return this.currentId; }
+  private set current(id: string) {
+    this.currentId = id;
+    this.root.classList.toggle("has-thread", Boolean(id));
+  }
   private messages: Message[] = [];
   private drafts = new Map<string, string>();
   private pending = new Map<number, Request>();
@@ -311,7 +321,14 @@ export class NativeChatView {
       </div>
       <div class="z-layout" hidden>
         <aside>
-          <header><h1>Tin nhắn</h1>
+          <header>
+            <div class="z-account">
+              <img src="/sam-messenger.svg" width="34" height="34" alt="">
+              <div class="z-account-label">
+                <h1>Sam Messenger</h1>
+                <span></span>
+              </div>
+            </div>
             <div class="z-acts">
               ${wa ? '<button class="z-refresh wa-sync-chat" type="button" aria-label="Đồng bộ chat">Đồng bộ chat</button>'
                 : '<button class="z-refresh" title="Đồng bộ hội thoại" aria-label="Đồng bộ hội thoại">↻</button>'}
@@ -319,7 +336,8 @@ export class NativeChatView {
             </div>
           </header>
           <label class="z-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" placeholder="Tìm hội thoại" aria-label="Tìm cuộc trò chuyện">
+            <input type="search" placeholder="Tìm hội thoại" aria-label="Tìm cuộc trò chuyện" aria-keyshortcuts="Meta+k Control+k">
+            <kbd aria-hidden="true">⌘K</kbd>
           </label>
           <nav class="z-shortcuts" aria-label="Liên hệ và nhóm">
             <button class="z-new" title="Nhắn tin mới">Tin mới</button>
@@ -341,6 +359,23 @@ export class NativeChatView {
           <div class="wa-history" hidden>
             <span role="status"></span>
             <button type="button">Lấy tin cũ từ điện thoại</button>
+          </div>
+          <div class="z-idle">
+            <svg viewBox="0 0 180 132" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-opacity=".32" stroke-dasharray="2 4" d="M12 24h156M12 108h156M38 6v120M142 6v120"/>
+              <path d="M9 24h10m-5-5v10m147-5h10m-5-5v10M9 108h10m-5-5v10m147-5h10m-5-5v10"/>
+              <g stroke-linejoin="round" stroke-width="2">
+                <path fill="var(--z-panel)" d="M38 34l10-10h64v46l-9 9H66L48 94V79H38Z"/>
+                <path d="M51 40h45M51 50h30M51 60h13"/>
+                <path fill="var(--accent)" stroke="#75b6ff" d="M76 66l10-10h56v42h-11v13l-17-13H76Z"/>
+              </g>
+              <path stroke="#fff" stroke-width="5" stroke-dasharray="5 8" d="M94 77h31"/>
+            </svg>
+            <h2>Chọn cuộc trò chuyện</h2>
+            <div>
+              <button type="button" class="z-find-chat">Tìm hội thoại</button>
+              <button type="button" class="z-start-chat">${platform === "zalo" ? "Thêm bạn" : "Tin nhắn mới"}</button>
+            </div>
           </div>
           <div class="z-log"></div>
           <div class="z-dropzone" hidden>Thả tệp để gửi</div>
@@ -382,6 +417,15 @@ export class NativeChatView {
       </div>
       <div class="z-error" role="alert" hidden></div>`;
     renderChatIcons(this.root);
+    const account = this.get(".z-account-label span");
+    account.textContent = name.toLowerCase() === brand.toLowerCase() ? brand : `${brand} · ${name}`;
+    account.title = account.textContent;
+    this.get(".z-find-chat").onclick = () => {
+      const search = this.get<HTMLInputElement>(".z-search input");
+      search.focus();
+      search.select();
+    };
+    this.get(".z-start-chat").onclick = () => this.get(".z-new").click();
     if (platform !== "zalo") {
       this.root.classList.add("chat-quotes");
       this.get(".chat-reply button").onclick = () => {
@@ -447,7 +491,6 @@ export class NativeChatView {
       };
       const actions = node("div", "tg-list-actions", "");
       actions.append(join, create, folders, notifications);
-      const sidebar = this.get("aside");
       const menu = node("details", "tg-sidebar-menu", "");
       const toggle = node("summary", "", "");
       toggle.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`;
@@ -456,11 +499,7 @@ export class NativeChatView {
       actions.prepend(this.get(".z-groups"));
       actions.append(this.get(".z-refresh"), this.get(".z-exit"));
       menu.append(toggle, actions);
-      const searchBar = this.get(".z-search");
-      const toolbar = node("div", "tg-sidebar-toolbar", "");
-      toolbar.append(menu, searchBar, this.get(".z-new"));
-      sidebar.prepend(toolbar);
-      this.get("aside > header").remove();
+      this.get(".z-acts").replaceWith(this.get(".z-new"), menu);
       this.get(".z-shortcuts").append(folders);
       actions.addEventListener("click", () => { menu.open = false; });
       this.root.addEventListener("pointerdown", event => {
@@ -585,12 +624,16 @@ export class NativeChatView {
       });
     }
     this.root.querySelectorAll<HTMLButtonElement>(".z-chips button[data-filter]").forEach((chip) => {
+      chip.setAttribute("aria-pressed", String(chip.classList.contains("on")));
       chip.onclick = () => {
         this.telegramFolder = undefined;
         this.filter = chip.dataset.filter || "all";
         this.root
           .querySelectorAll(".z-chips button[data-filter]")
-          .forEach((c) => c.classList.toggle("on", c === chip));
+          .forEach((c) => {
+            c.classList.toggle("on", c === chip);
+            c.setAttribute("aria-pressed", String(c === chip));
+          });
         this.list();
       };
     });
@@ -3960,7 +4003,10 @@ export class NativeChatView {
           this.telegramFolder = folder;
           this.filter = "all";
           this.get<HTMLInputElement>(".z-search input").value = "";
-          for (const chip of this.root.querySelectorAll(".z-chips button[data-filter]")) chip.classList.remove("on");
+          for (const chip of this.root.querySelectorAll(".z-chips button[data-filter]")) {
+            chip.classList.remove("on");
+            chip.setAttribute("aria-pressed", "false");
+          }
           this.list();
           dialog.close();
         };

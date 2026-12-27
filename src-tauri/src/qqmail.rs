@@ -36,7 +36,7 @@ fn config(app: &AppHandle, profile: &str) -> Result<PathBuf, String> {
     Ok(app
         .path()
         .app_data_dir()
-        .map_err(|_| "Không mở được thư mục Sam-AIO.")?
+        .map_err(|_| "Không mở được thư mục Sam Messenger.")?
         .join("qqmail-cli")
         .join(format!("{profile}.toml")))
 }

@@ -185,7 +185,7 @@ pub async fn sam_chat(
     let title: String = data["text"].as_str().unwrap_or_default().chars().filter(|c| !c.is_control()).take(100).collect();
     if title.is_empty() { return Ok(Value::Null); }
     Command::new("/usr/bin/osascript").args(["-e",r#"on run argv
-display notification (item 1 of argv) with title "Telegram · Sam-AIO"
+display notification (item 1 of argv) with title "Telegram · Sam Messenger"
 end run"#,&title]).output().map_err(err)?;
     return Ok(Value::Null);
  }
@@ -262,7 +262,7 @@ return paths"#);
     paths.remove(0)
  } else {
     let prompt=if zalo {r#"POSIX path of (choose file with prompt "Chọn ảnh (10 MiB) hoặc tệp, video (1 GiB)")"#}
-    else {r#"POSIX path of (choose file with prompt "Chọn tệp gửi qua Sam-AIO (tối đa 25 MB)")"#};
+    else {r#"POSIX path of (choose file with prompt "Chọn tệp gửi qua Sam Messenger (tối đa 25 MB)")"#};
     let result=Command::new("/usr/bin/osascript").args(["-e",prompt]).output().map_err(err)?;
     if !result.status.success(){return Ok(json!(false))}
     let path=String::from_utf8(result.stdout).map_err(|_|"Tên tệp không hợp lệ")?;

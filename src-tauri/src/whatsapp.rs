@@ -1084,7 +1084,7 @@ async fn worker(base: &Path) -> Result<()> {
     let bot = Bot::builder()
         .with_device_props(
             whatsapp_rust::wacore::store::DevicePropsOverride::new()
-                .with_os("Sam-AIO".to_owned())
+                .with_os("Sam Messenger".to_owned())
                 .with_platform_type(wa::device_props::PlatformType::DESKTOP)
                 .with_require_full_sync(true)
                 .with_history_sync_config(history_config),

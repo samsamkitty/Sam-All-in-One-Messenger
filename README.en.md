@@ -1,9 +1,8 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Sam-AIO — All-in-One Native Desktop Messenger, Mail & Offline Utilities" width="100%" />
+<img src="public/sam-messenger.svg" alt="" width="96" height="96" />
 
-<br />
-<br />
+<h1>Sam Messenger</h1>
 
 [![Download DMG](https://img.shields.io/badge/Download-v0.2.8_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
@@ -22,7 +21,7 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 </p>
 
 <p>
-  <a href="#-why-sam-aio">Why</a> &nbsp;·&nbsp;
+  <a href="#-why-sam-messenger">Why</a> &nbsp;·&nbsp;
   <a href="#-features">Features</a> &nbsp;·&nbsp;
   <a href="#-security-model">Security</a> &nbsp;·&nbsp;
   <a href="#-architecture">Architecture</a> &nbsp;·&nbsp;
@@ -33,7 +32,13 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 
 </div>
 
-## What’s new in v0.2.8
+## Latest source updates
+
+- **Sam Messenger** is the new app name. The blue S logo appears above conversation search and on the macOS app icon.
+- **Industrial interface** pairs graphite panels with steel-toned dividers and blue selection accents. Account tabs and utility buttons share a compact bottom bar with unread counts and drag-to-reorder account tabs. Press `⌘K` to focus conversation search.
+- **Quick Notes** supports free-text titles and editing existing titles and content. Notes are listed newest first, with search, copy and delete available.
+
+## What shipped in v0.2.8
 
 - **Signal** shows upload progress, MB/s and estimated time remaining. Timeouts track activity. After a network drop the worker tries to resume at the server-confirmed offset within the same upload session. Quitting the app ends the session.
 - **[SamUNC for Signal](#samunc)** groups consecutive messages from the same sender into one reply, checks for repetition and supports per-group settings. It starts off by default.
@@ -41,7 +46,7 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 - **Sam-Tool** handles leading zeros in Vietnamese currency amounts, checks the 18-digit limit and password length, and clears the workspace when a tool closes.
 - **Security** changes restrict the origin of macOS app commands, redact raw Signal errors from logs and replace four yanked Rust package versions.
 
-| Platform | Sam-AIO upload limits |
+| Platform | Sam Messenger upload limits |
 | --- | --- |
 | Zalo | 10 MiB per image, 1 GiB per video or regular file |
 | Telegram | 2 GB per original file. Albums support 2–10 photos up to 10 MiB each |
@@ -60,11 +65,11 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 </table>
 
 > [!NOTE]
-> Built for **macOS Apple Silicon** (`aarch64`, macOS 12+). Voice and video calling are intentionally omitted — Sam-AIO is focused on fast messaging, file workflows, and everyday productivity without bloat.
+> Built for **macOS Apple Silicon** (`aarch64`, macOS 12+). Voice and video calling are intentionally omitted — Sam Messenger is focused on fast messaging, file workflows, and everyday productivity without bloat.
 
 ---
 
-## ⚡ Why Sam-AIO?
+## ⚡ Why Sam Messenger?
 
 <table>
   <tr>
@@ -74,7 +79,7 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
     </td>
     <td width="50%" valign="top">
       <h4>🔐 Hardened from IPC down to disk</h4>
-      Sam-AIO checks the IPC caller, restricts file access and encrypts local databases with <code>SQLCipher</code>.
+      Sam Messenger checks the IPC caller, restricts file access and encrypts local databases with <code>SQLCipher</code>.
     </td>
   </tr>
   <tr>
@@ -83,8 +88,8 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
       The UI uses <code>DocumentFragment</code>, chat caching and hover prefetch. Signal has a separate outbound queue.
     </td>
     <td width="50%" valign="top">
-      <h4>🎨 Obsidian Signal</h4>
-      One cohesive dark palette across every platform — <code>#0B0D10</code> · <code>#111419</code> · <code>#5E8BFF</code>. Drag-and-drop, <code>⌘V</code> screenshot paste, and an album lightbox with a floating bottom dock.
+      <h4>🎨 Industrial interface</h4>
+      Graphite panels, steel-toned dividers and blue selection accents across the native chat views. Drag-and-drop, <code>⌘V</code> screenshot paste, and an album lightbox with a floating bottom dock.
     </td>
   </tr>
 </table>
@@ -100,8 +105,8 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 | **Signal** | `presage` + `libsignal` · sidecar | QR linking · history transfer · @mentions · receipts · GroupsV2 · polls · stickers · voice notes · Stories · disappearing and view-once messages · reconnect · SamUNC |
 | **WhatsApp** | `wa-rs` · Multi-Device | Multi-Device QR · sync + `.txt`/`.zip` import · reactions · edit & revoke · forward · search · PTT voice · polls · disappearing 24h/7d/90d · pin / archive / mark unread · block · group management |
 | **Messenger** | Isolated WebView | `messenger.com` per isolated profile — full E2EE, messaging, media, polls; **zero IPC access** to the app |
-| **QQ Mail** | `qqmail-cli` | Two-pane native inbox inside Sam-AIO, folder/unread/subject filters, auth code stored in macOS Keychain |
-| **Quick Notes** | Rust + `SQLCipher` | Source-tagged notes, pinning, instant search, encrypted locally |
+| **QQ Mail** | `qqmail-cli` | Two-pane native inbox inside Sam Messenger, folder/unread/subject filters, auth code stored in macOS Keychain |
+| **Quick Notes** | Rust + `SQLCipher` | Free-text titles, editing, instant search, copy and delete, encrypted locally |
 
 <a id="samunc"></a>
 ### SamUNC for Signal
@@ -138,7 +143,7 @@ Most tools process data locally. VietQR sends the payment details you enter to `
 
 ## 🛡 Security Model
 
-Sam-AIO hosts **third-party web pages** (Messenger, ChatGPT, Gemini, DeepSeek, Drive) alongside your **private messages**. The architecture treats every remote page as untrusted and enforces multiple independent barriers.
+Sam Messenger hosts **third-party web pages** (Messenger, ChatGPT, Gemini, DeepSeek, Drive) alongside your **private messages**. The architecture treats every remote page as untrusted and enforces multiple independent barriers.
 
 | Threat | Defense |
 | :--- | :--- |
@@ -173,7 +178,7 @@ Profiles and account data live outside the application bundle in `~/Library/Appl
 ## 🏗 Architecture
 
 <div align="center">
-  <img src="assets/architecture.en.svg" alt="Sam-AIO Security Architecture & Rust Core" width="100%" />
+  <img src="assets/architecture.en.svg" alt="Sam Messenger Security Architecture & Rust Core" width="100%" />
 </div>
 
 - **Minimal frontend** — only 2 runtime dependencies (`lottie-web` for TGS stickers, `qrcode`).
@@ -187,6 +192,8 @@ Profiles and account data live outside the application bundle in `~/Library/Appl
 1. Download [**Sam-AIO_0.2.8_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.8/Sam-AIO_0.2.8_aarch64.dmg) directly or browse all versions on [**Releases**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest) (Apple Silicon, macOS 12+).
 2. Quit Sam-AIO, open the `.dmg` and drag **Sam-AIO.app** into **Applications**. When upgrading, replace the app and leave the profile directories untouched.
 
+The published DMG installs **Sam-AIO.app**. [Build from source](#-build-from-source) for **Sam Messenger.app** with the updates above. Both use the same local data directory.
+
 > [!NOTE]
 > This release uses ad hoc signing and has not been notarized by Apple. Install from a trusted source and check the SHA-256 digest on the release page.
 
@@ -194,7 +201,7 @@ Profiles and account data live outside the application bundle in `~/Library/Appl
 
 Both the DMG and source builds require a local `~/Library/Application Support/Sam-AIO-Developer/api.conf` file on each Mac that uses Telegram. Starting with v0.2.8, the app reads the file at runtime. The installer excludes Telegram API credentials. Keep your existing file when upgrading.
 
-Get your application credentials from [my.telegram.org/apps](https://my.telegram.org/apps). Create the directory if needed and save `api_id` on line 1 and `api_hash` on line 2 as plain text. Set file permissions to `0600` and restart Sam-AIO. Keep the file private.
+Get your application credentials from [my.telegram.org/apps](https://my.telegram.org/apps). Create the directory if needed and save `api_id` on line 1 and `api_hash` on line 2 as plain text. Set file permissions to `0600` and restart Sam Messenger. Keep the file private.
 
 ---
 
@@ -229,12 +236,12 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 │   ├── workflows/signal-ci.yml   # macOS CI: tests, release build & Signal QR smoke test
 │   └── signal-smoke.py           # empty-profile Signal link-QR smoke check
 ├── assets/
-│   ├── banner.svg
+│   ├── banner.svg         # original artwork
 │   ├── architecture.svg
 │   └── architecture.en.svg
 ├── index.html
 ├── src/                    # Frontend TypeScript + CSS
-│   ├── main.ts             # rail, profiles, unified inbox, quick notes
+│   ├── main.ts             # bottom navigation, profiles, unified inbox, quick notes
 │   ├── zalo.ts             # unified chat UI (Zalo / Telegram / Signal / WhatsApp)
 │   ├── zalo_tools.ts       # Zalo tools & photo albums
 │   ├── telegram_media.ts   # media, Lottie stickers, lightbox
@@ -286,9 +293,9 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 
 ### Upstream Projects & Libraries
 
-Sam-AIO stands on the shoulders of giants. Full credit and gratitude to the upstream authors:
+Sam Messenger stands on the shoulders of giants. Full credit and gratitude to the upstream authors:
 
-| Project / Crate | Author / Source | Role in Sam-AIO | Upstream License |
+| Project / Crate | Author / Source | Role in Sam Messenger | Upstream License |
 | :--- | :--- | :--- | :--- |
 | **[zalux-r](https://github.com/todo-laterx/zalux-r)** | Zalux contributors (`todo-laterx`) | Rust Zalo protocol & app core (`src-tauri/zalux/`, derived from `d4e486d` with patches up to `b731a62` — see [NOTICE.md](src-tauri/zalux/NOTICE.md)). | `GPL-3.0-only` |
 | **[grammers](https://github.com/Lonami/grammers)** | Lonami & contributors (`v0.12.0`) | Pure Rust MTProto client for Telegram (`grammers-client`, `grammers-session`). | `MIT` / `Apache-2.0` |
@@ -310,7 +317,7 @@ Sam-AIO stands on the shoulders of giants. Full credit and gratitude to the upst
 ## ⚖ License & Disclaimer
 
 - **License:** [GNU GPL v3.0](LICENSE), compatible with bundled copyleft components (`zalux-r` `GPL-3.0-only`, `presage` / `libsignal` `AGPL-3.0` — see [NOTICE.md](src-tauri/zalux/NOTICE.md)).
-- **Disclaimer:** Sam-AIO is an independent open-source project and is **not affiliated with, sponsored by, or endorsed by** Zalo (VNG), Telegram, Signal Foundation, WhatsApp / Facebook (Meta), or Tencent (QQ Mail). All trademarks belong to their respective owners. You use third-party clients with your personal accounts at your own responsibility.
+- **Disclaimer:** Sam Messenger is an independent open-source project and is **not affiliated with, sponsored by, or endorsed by** Zalo (VNG), Telegram, Signal Foundation, WhatsApp / Facebook (Meta), or Tencent (QQ Mail). All trademarks belong to their respective owners. You use third-party clients with your personal accounts at your own responsibility.
 
 <div align="center">
 <br />

@@ -15,11 +15,11 @@
   --z-acc-soft: var(--accent-soft);
   --z-acc-line: var(--accent-line);
   --z-ink: #ffffff;
-  --z-mine: #192841;
+  --z-mine: #173b64;
   --z-mine-line: rgba(122, 167, 255, 0.22);
-  --z-badge: var(--accent);
+  --z-badge: #87beff;
   --wa-hover: var(--bg-card);
-  --wa-selected: var(--bg-raised);
+  --wa-selected: var(--selected);
   --wa-input: var(--bg-deep);
 
   color-scheme: dark;
@@ -43,7 +43,7 @@
   color: inherit;
   font: inherit;
   border: 0;
-  border-radius: 8px;
+  border-radius: 5px;
   background: none;
   padding: 0;
 }
@@ -79,7 +79,7 @@
 .z-login img {
   width: min(256px, 84%);
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 5px;
   background: #ffffff;
   border: 1px solid var(--z-line);
 }
@@ -95,7 +95,7 @@
 .zalo .z-login button {
   height: 36px;
   padding: 0 16px;
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--text-1);
   color: var(--bg-deep);
   font-size: 13px;
@@ -115,7 +115,7 @@
   height: 36px;
   padding: 0 12px;
   border: 1px solid var(--z-line);
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--z-bg);
   color: var(--z-text);
 }
@@ -141,7 +141,7 @@
   position: relative;
   background: var(--z-panel);
   border-right: 1px solid var(--z-line);
-  padding-top: 4px;
+  padding-top: 0;
 }
 .z-layout article {
   position: relative;
@@ -153,18 +153,22 @@
 /* Sidebar header, search, shortcuts, filter tabs */
 .z-layout aside > header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px 8px;
+  padding: 10px 12px 10px 16px;
   flex: none;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
 }
 .z-layout aside h1 {
   margin: 0;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 500;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
   color: var(--z-text);
+  letter-spacing: -.3px;
 }
 .z-acts {
   margin-left: auto;
@@ -172,13 +176,16 @@
   align-items: center;
   gap: 4px;
 }
-.z-acts button {
+.z-acts button,
+.z-layout aside > header > .z-new,
+.tg-sidebar-menu > summary {
+  flex: none;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 5px;
   display: grid;
   place-items: center;
-  color: var(--z-faint);
+  color: var(--z-text2);
   transition:
     background-color 140ms var(--ease),
     color 140ms var(--ease);
@@ -213,17 +220,18 @@
   gap: 8px;
   margin: 0 12px 8px;
   padding: 0 12px;
-  height: 36px;
-  border-radius: 8px;
+  height: 35px;
+  border-radius: 5px;
   background: var(--z-bg);
   border: 1px solid var(--z-line);
   color: var(--z-faint);
   font-size: 13px;
   flex: none;
   transition: border-color 140ms var(--ease);
+  box-shadow: inset 0 1px 3px #0003;
 }
 .z-search:focus-within {
-  border-color: var(--line-strong);
+  border-color: var(--indicator);
 }
 .z-search svg {
   width: 16px;
@@ -267,7 +275,7 @@
   color: var(--z-text2);
   font-size: 12px;
   font-weight: 500;
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--z-surface);
   border: 1px solid var(--z-softline);
   transition:
@@ -294,16 +302,18 @@
 .z-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 0 12px 8px;
+  gap: 2px;
+  padding: 0 10px;
   flex: none;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1px;
 }
 .z-chips button {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 6px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 0;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   background: transparent;
   color: var(--z-faint);
   border: 1px solid transparent;
@@ -317,9 +327,10 @@
   color: var(--z-text);
 }
 .z-chips button.on {
-  background: var(--z-surface2);
-  color: var(--z-text);
-  border-color: var(--line-strong);
+  background: transparent;
+  color: var(--accent-ink);
+  border-color: transparent;
+  box-shadow: inset 0 -2px var(--indicator);
 }
 
 .z-sync-info,
@@ -333,7 +344,7 @@
   height: 32px;
   padding: 0 10px;
   border: 1px solid var(--z-line);
-  border-radius: 8px;
+  border-radius: 5px;
   color: var(--z-text2);
   background: var(--z-surface);
 }
@@ -347,7 +358,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 4px 8px 12px;
+  padding: 0 0 10px;
   contain: layout style;
 }
 .z-list > p {
@@ -362,13 +373,13 @@
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   width: 100%;
   text-align: left;
-  padding: 8px 12px;
-  margin: 0 0 2px;
-  border: 1px solid transparent;
-  border-radius: 8px;
+  padding: 11px 15px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   contain: layout style;
   content-visibility: auto;
@@ -376,6 +387,7 @@
   transition:
     background-color 140ms var(--ease),
     border-color 140ms var(--ease);
+  border-bottom: 1px solid var(--z-softline);
 }
 .zalo .z-layout .z-list > button:hover:not(.selected) {
   background: var(--wa-hover);
@@ -385,8 +397,8 @@
 .signal .z-list > button.selected,
 .telegram .z-list > button.selected {
   background: var(--wa-selected);
-  border-color: var(--z-line);
-  box-shadow: inset 2px 0 0 var(--z-acc);
+  border-color: var(--z-acc-line);
+  box-shadow: inset 3px 0 var(--indicator);
 }
 
 /* Mineral avatar palette — zero neon hue-to-hue gradients */
@@ -436,15 +448,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 12.5px;
+  line-height: 18px;
 }
 .z-mid b {
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: 550;
   color: var(--z-text);
 }
 .z-list > button.has-unread .z-mid b {
-  font-weight: 600;
+  font-weight: 700;
 }
 .z-mid small {
   font-size: 12px;
@@ -484,9 +498,9 @@
   padding: 0 5px;
   border-radius: 4px;
   background: var(--z-badge);
-  color: #ffffff;
+  color: #071729;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 700;
   display: grid;
   place-items: center;
 }
@@ -513,11 +527,12 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 56px;
-  padding: 0 16px;
+  height: 64px;
+  padding: 0 20px;
   background: var(--z-panel);
   border-bottom: 1px solid var(--z-line);
   flex: none;
+  box-shadow: var(--inset-line);
 }
 .z-av {
   width: 36px;
@@ -530,9 +545,9 @@
 }
 .z-who b {
   display: block;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -548,7 +563,7 @@
 }
 .z-chead .z-icon {
   color: var(--z-faint);
-  border-radius: 8px;
+  border-radius: 5px;
 }
 .z-chead .z-icon:hover {
   background: var(--z-surface);
@@ -583,11 +598,11 @@
   min-height: 0;
   overflow: auto;
   overflow-anchor: none;
-  padding: 16px clamp(16px, 4%, 48px);
+  padding: 16px clamp(14px, 3%, 38px);
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: var(--z-chat);
+  background: var(--z-chat) radial-gradient(circle, #ffffff10 1px, transparent 1.2px) 0 0 / 20px 20px;
   contain: layout style;
   will-change: scroll-position;
 }
@@ -600,16 +615,16 @@
 .z-day {
   align-self: center;
   margin: 12px 0;
-  padding: 4px 10px;
-  border-radius: 6px;
+  padding: 3px 10px;
+  border-radius: 3px;
   background: var(--z-panel);
   border: 1px solid var(--z-line);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-size: 11px;
   line-height: 16px;
-  font-weight: 400;
-  color: var(--z-faint);
+  font-weight: 500;
+  color: var(--text-2);
   text-align: center;
 }
 
@@ -621,7 +636,7 @@
   min-width: 0;
   margin: 0;
   padding: 8px 12px;
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--z-surface);
   border: 1px solid var(--z-softline);
   color: var(--z-text);
@@ -629,6 +644,7 @@
   line-height: 20px;
   overflow-wrap: break-word;
   contain: style;
+  box-shadow: 0 1px 2px #0002;
 }
 .z-bubble p {
   margin: 0;
@@ -640,10 +656,10 @@
 }
 .z-bubble > b {
   display: block;
-  color: var(--z-text2);
+  color: var(--accent-ink);
   font-size: 12px;
   line-height: 16px;
-  font-weight: 500;
+  font-weight: 600;
   margin-bottom: 2px;
 }
 .z-bubble > small {
@@ -667,7 +683,7 @@
   --z-acc-line: rgba(255, 255, 255, 0.28);
 }
 .z-bubble.mine > small {
-  color: rgba(238, 242, 250, 0.64);
+  color: #b6cee9;
 }
 .z-log > .z-bubble:not(.mine):not(.z-bubble:not(.mine) + .z-bubble) {
   border-top-left-radius: 4px;
@@ -783,7 +799,7 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border-radius: 8px;
+  border-radius: 5px;
   flex: none;
 }
 .z-icon svg,
@@ -805,21 +821,22 @@
   color: var(--z-text);
 }
 
-/* Nested radius math: 10px outercomposer - 4px padding = 6px inner button */
+/* Message input */
 .z-row,
 .signal .z-row {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 4px;
+  padding: 5px;
   margin-top: 4px;
   border: 1px solid var(--z-line);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--wa-input);
   transition: border-color 140ms var(--ease);
 }
-.z-row:focus-within {
-  border-color: var(--line-strong);
+.z-layout .z-row:focus-within {
+  border-color: var(--indicator);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 .z-row textarea {
   flex: 1;
@@ -835,9 +852,9 @@
 }
 .z-send,
 .signal .z-send {
-  width: 36px;
+  width: 42px;
   height: 36px;
-  border-radius: 6px;
+  border-radius: 4px;
   flex: none;
   display: grid;
   place-items: center;
@@ -876,7 +893,7 @@
   color: var(--z-text);
   border: 1px solid rgba(229, 72, 77, 0.45);
   box-shadow: inset 2px 0 0 var(--danger);
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 12px 16px;
   cursor: pointer;
   font-size: 13px;
@@ -896,7 +913,7 @@
   background: var(--z-chat);
   color: var(--z-text2);
   font-size: 12px;
-  border-radius: 8px;
+  border-radius: 5px;
   overflow: hidden;
   cursor: zoom-in;
 }
@@ -934,7 +951,7 @@
   transform: translateX(-50%);
   height: 36px;
   padding: 0 16px;
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--bg-panel);
   border: 1px solid var(--line-strong);
   color: var(--text-1);
@@ -971,7 +988,7 @@
   background: var(--z-surface2);
   color: var(--z-text);
   border: 1px solid var(--z-line);
-  border-radius: 8px;
+  border-radius: 5px;
 }
 .zalo .z-button-row button:hover:not(:disabled),
 .zalo .z-menu:hover,
@@ -1010,13 +1027,13 @@
   background: var(--z-surface2);
   border: 1px solid var(--z-line);
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 5px;
   font-size: 13px;
 }
 
 .z-media {
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 5px;
 }
 .z-media img {
   display: block;
@@ -1093,13 +1110,13 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 8px;
+  border-radius: 5px;
 }
 .tg-tile.video,
 .tg-picker button:hover,
 .telegram .tg-choose:hover {
   background: var(--z-surface);
-  border-radius: 8px;
+  border-radius: 5px;
 }
 .tg-tile a {
   color: inherit;
@@ -1230,7 +1247,7 @@
   color: var(--z-text);
   background: var(--z-panel);
   border: 1px solid var(--line-strong);
-  border-radius: 14px;
+  border-radius: 5px;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
@@ -1261,7 +1278,7 @@
 }
 .zalo .tg-dialog button {
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 5px;
   border: 1px solid var(--z-line);
   background: var(--z-surface);
   color: var(--z-text);
@@ -1316,7 +1333,7 @@
   flex: 1 1 160px;
   min-width: 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 5px;
   border: 1px solid var(--z-line);
   background: var(--z-bg);
   color: var(--z-text);
@@ -1334,7 +1351,7 @@
 .tg-dialog ul.tg-dialog-results li,
 .tg-dialog-results article {
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--z-surface);
   border: 1px solid var(--z-softline);
   color: var(--z-text);
@@ -1391,7 +1408,7 @@
   display: grid;
   place-items: center;
   border: 1px dashed var(--line-strong);
-  border-radius: 12px;
+  border-radius: 5px;
   background: rgba(14, 15, 18, 0.9);
   color: var(--z-text);
   font-size: 14px;
@@ -1418,7 +1435,7 @@
   max-height: calc(100% - 16px);
   overflow: auto;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--z-panel);
   border: 1px solid var(--line-strong);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48);
@@ -1525,26 +1542,12 @@
 }
 
 /* Telegram sidebar menu & progress */
-.tg-sidebar-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 12px 8px;
-}
-.tg-sidebar-toolbar .z-search {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
+.tg-sidebar-menu {
+  position: relative;
 }
 .tg-sidebar-menu summary {
   list-style: none;
   cursor: pointer;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  color: var(--z-text2);
 }
 .tg-sidebar-menu summary:hover {
   background: var(--z-surface);
@@ -1553,19 +1556,30 @@
 .tg-sidebar-menu summary::-webkit-details-marker {
   display: none;
 }
-.tg-sidebar-toolbar .z-new {
-  font-size: 0;
-  color: var(--z-text2);
-  flex: none;
+.z-acts button > svg,
+.z-layout aside > header .z-new > svg,
+.tg-sidebar-menu > summary > svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.z-layout aside > header .z-new > .z-shortcut-label {
+  display: none;
+}
+.z-layout aside > header .z-new:hover {
+  background: transparent;
+  color: var(--z-text);
 }
 .telegram .tg-list-actions {
   position: absolute;
   z-index: 12;
-  inset: 52px 8px auto;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(244px, calc(100cqw - 24px));
   padding: 4px;
   background: var(--z-panel);
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: 5px;
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48);
 }
 .telegram .tg-list-actions button {
@@ -1612,9 +1626,6 @@
 .signal article:has(footer[hidden]) .z-chead .z-icon {
   display: none;
 }
-.signal .z-acts .z-new {
-  font-size: 0;
-}
 .signal .signal-pin {
   font-size: 11px;
   color: var(--z-acc);
@@ -1660,7 +1671,7 @@
   max-height: 280px;
   overflow: auto;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--z-panel);
   border: 1px solid var(--line-strong);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48);
@@ -1746,7 +1757,7 @@
   height: 64px;
   display: grid;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 5px;
   background: rgba(255, 255, 255, 0.04);
   font-size: 24px;
 }
@@ -1760,7 +1771,7 @@
 }
 .zalo .sig-story {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--z-surface);
   display: grid;
   gap: 4px;
@@ -1842,7 +1853,7 @@
   width: 100%;
   text-align: left;
   padding: 8px;
-  border-radius: 8px;
+  border-radius: 5px;
 }
 .zalo .info-heading button {
   width: auto;
@@ -2032,7 +2043,7 @@
   flex: none;
   padding: 6px 10px;
   border: 1px solid var(--z-line);
-  border-radius: 12px;
+  border-radius: 5px;
   color: var(--z-text);
   background: var(--z-panel);
   font-size: 12px;
@@ -2040,16 +2051,18 @@
 }
 .signal .samunc-toggle[aria-pressed="true"],
 .signal .samunc-status.enabled:not([hidden]) {
-  color: white;
-  background: #2762c9;
+  color: #bbe2ff;
+  background: #16344e;
+  box-shadow: inset 3px 0 var(--indicator);
 }
 .signal .samunc-status:not([hidden]) {
   border-bottom: 1px solid var(--z-line);
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 7px 12px;
   font-size: 12px;
+  color: var(--text-2);
 }
 .signal .samunc-status span {
   flex: 1;
@@ -2068,9 +2081,141 @@
   color: var(--z-text);
 }
 .signal .samunc-group button {
-  border-radius: 8px;
+  border-radius: 5px;
   background: #2762c9;
   color: white;
   padding: 4px 12px;
   cursor: pointer;
+}
+
+/* Service and profile stay visible when the conversation list scrolls. */
+.z-layout > aside {
+  container: sidebar / inline-size;
+}
+.z-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.z-account > img {
+  flex: none;
+}
+.z-account-label {
+  min-width: 0;
+}
+.z-layout aside .z-account h1 {
+  font-size: 14px;
+  line-height: 19px;
+}
+.z-account :is(h1, span) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.z-account span {
+  color: var(--z-text2);
+  font: 11px/16px var(--font-mono);
+}
+.z-search kbd {
+  color: var(--z-text2);
+  background: var(--z-panel);
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+.z-search:focus-within kbd,
+.z-search:has(input:not(:placeholder-shown)) kbd {
+  display: none;
+}
+.z-acts .z-exit:hover {
+  color: #ff9793;
+  background: #432a2a;
+}
+.z-shortcuts button {
+  box-shadow: var(--inset-line);
+}
+.z-shortcuts .z-new {
+  border: 1px solid var(--accent-line);
+  background: var(--z-acc-soft);
+  color: var(--z-acc);
+}
+.z-layout .z-list .has-unread:not(.selected, .is-muted) .z-mid small {
+  color: var(--text-2);
+}
+.z-layout .z-list button.selected .z-edge time,
+.z-layout .z-list .has-unread:not(.is-muted) .z-edge time {
+  color: var(--z-acc);
+}
+.z-layout .z-ava, .z-layout .z-av, .z-layout :is(.z-av, .z-ava) img {
+  border-radius: 9px;
+}
+.z-row .z-send:hover { background: var(--accent-hover); }
+
+
+/* No thread selected. Keep the actual message log available for virtual scrolling. */
+.z-idle, .zalo:not(.has-thread) .z-chead { display: none; }
+.zalo:not(.has-thread) .z-idle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px;
+  text-align: center;
+  z-index: 1;
+  background: radial-gradient(ellipse at center, #157ae315, transparent 60%);
+}
+.z-idle svg {
+  width: min(180px, 70%);
+  min-height: 0;
+  color: var(--accent-ink);
+}
+.z-idle h2 {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -.35px;
+  line-height: 1.3;
+}
+.z-idle > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.z-idle button {
+  font-weight: 600;
+  font-size: 13px;
+  height: 36px;
+  padding: 0 14px;
+  background: var(--z-surface);
+  border: 1px solid var(--line-strong);
+}
+.z-idle .z-start-chat {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent-hover);
+}
+.z-idle button:hover { filter: brightness(1.18); }
+@container sidebar (max-width: 287px) {
+  .z-search kbd { display: none; }
+  .z-shortcuts button, .z-chips button { padding-inline: 6px; }
+  .z-shortcuts button { gap: 3px; }
+  .z-shortcuts button svg { display: none; }
+  .zalo .z-layout .z-list > button { padding-inline: 9px; gap: 8px; }
+  .z-acts { gap: 1px; }
+  .z-account { gap: 5px; }
+  .whatsapp .z-layout aside > header { padding-inline: 10px 6px; gap: 3px; }
+  .whatsapp .z-acts .wa-sync-chat { min-width: 0; padding-inline: 5px; }
+}
+@media (max-width: 660px) {
+  .z-layout aside > header { flex-wrap: wrap; gap: 3px; }
+  .z-account { flex-basis: 100%; }
+  .tg-sidebar-menu { margin-left: auto; }
+  .z-layout .z-shortcuts { grid-template-columns: 1fr 1fr; }
+  .z-layout .z-shortcuts button { padding: 0 2px; }
+  .z-layout .z-chips button { padding-inline: 4px; }
 }

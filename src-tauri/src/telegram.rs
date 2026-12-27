@@ -1248,7 +1248,7 @@ async fn worker() -> Result<()> {
         session.clone(),
         id,
         ConnectionParams {
-            device_model: "Sam-AIO macOS".into(),
+            device_model: "Sam Messenger macOS".into(),
             ..Default::default()
         },
     );

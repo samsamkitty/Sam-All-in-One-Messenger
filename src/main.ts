@@ -17,7 +17,7 @@ interface UnifiedMessage {
   account_id: string; account_name: string; platform: string;
   chat_key: string; sender: string; preview: string; count: number;
 }
-interface Note { id: number; source: string; content: string; pinned: boolean; created_at: string; }
+interface Note { id: number; source: string; content: string; created_at: string; }
 
 const { invoke } = window.__TAURI__.core;
 
@@ -134,6 +134,7 @@ window.addEventListener("blur", hideRemoveButtons);
 
 function renderRail() {
   const rail = document.getElementById("account-list")!;
+  const scrollLeft = rail.scrollLeft;
   rail.innerHTML = "";
   const platformCount: Record<string, number> = {};
 
@@ -145,8 +146,13 @@ function renderRail() {
     btn.type = "button";
     btn.className = `rail-btn ${!toolMode && acc.id === activeId ? "active" : ""}`;
     btn.dataset.id = acc.id;
+    btn.setAttribute("aria-label", profileLabel(acc));
+    btn.setAttribute("aria-pressed", String(btn.classList.contains("active")));
     btn.title = `${acc.name} (Cmd+${idx + 1}) — Giữ & kéo để đổi vị trí`;
     btn.innerHTML = getBrandLogoSVG(acc.platform);
+    const label = document.createElement("span");
+    label.textContent = acc.name;
+    btn.append(label);
 
     if (samePlatformTotal > 1) {
       const sub = document.createElement("span");
@@ -188,11 +194,14 @@ function renderRail() {
     rail.append(slot);
   });
 
-  document.getElementById("btn-open-tools")!.classList.toggle("active", toolMode);
+  rail.scrollLeft = scrollLeft;
+  const tools = document.getElementById("btn-open-tools")!;
+  tools.classList.toggle("active", toolMode);
+  tools.setAttribute("aria-pressed", String(toolMode));
 }
 
 function attachHoldAndDrag(btn: HTMLButtonElement, id: string, fromIdx: number) {
-  let startY = 0;
+  let startX = 0;
   let dragging = false;
   let targetIdx = fromIdx;
   let dropAfter = false;
@@ -208,7 +217,7 @@ function attachHoldAndDrag(btn: HTMLButtonElement, id: string, fromIdx: number) 
 
   btn.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
-    startY = e.clientY;
+    startX = e.clientX;
     dragging = false;
     targetIdx = fromIdx;
     try { btn.setPointerCapture(e.pointerId); } catch (_) {}
@@ -216,8 +225,8 @@ function attachHoldAndDrag(btn: HTMLButtonElement, id: string, fromIdx: number) 
 
   btn.addEventListener("pointermove", (e) => {
     if (!btn.hasPointerCapture(e.pointerId)) return;
-    const dy = e.clientY - startY;
-    if (!dragging && Math.abs(dy) > 8) {
+    const dx = e.clientX - startX;
+    if (!dragging && Math.abs(dx) > 8) {
       dragging = true;
       btn.classList.add("dragging");
     }
@@ -229,9 +238,9 @@ function attachHoldAndDrag(btn: HTMLButtonElement, id: string, fromIdx: number) 
 
     for (let i = 0; i < siblings.length; i++) {
       const rect = siblings[i].getBoundingClientRect();
-      if (e.clientY >= rect.top - 6 && e.clientY <= rect.bottom + 6) {
+      if (e.clientX >= rect.left - 2 && e.clientX <= rect.right + 2) {
         targetIdx = i;
-        dropAfter = e.clientY > rect.top + rect.height / 2;
+        dropAfter = e.clientX > rect.left + rect.width / 2;
         if (i !== fromIdx) {
           siblings[i].classList.add(dropAfter ? "drop-after" : "drop-before");
         }
@@ -490,22 +499,20 @@ function renderNotes() {
   document.getElementById("note-count")!.textContent = String(filtered.length);
   for (const note of filtered) {
     const card = document.createElement("div");
-    card.className = `note-card ${note.pinned ? "pinned" : ""}`;
-    const pinSvg = note.pinned
-      ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6ZM12 15v6"/></svg>`
-      : "";
+    card.className = "note-card";
     card.innerHTML = `
       <div class="note-top">
-        <span class="note-source-label">${pinSvg}${escapeText(note.source)}</span>
+        <span class="note-title-label">${escapeText(note.source)}</span>
         <time>${escapeText(note.created_at.slice(0, 16))}</time>
       </div>
       <div class="note-body"></div>
       <div class="note-actions">
         <button type="button" data-act="copy">Sao chép</button>
-        <button type="button" data-act="pin">${note.pinned ? "Bỏ ghim" : "Ghim"}</button>
+        <button type="button" data-act="edit">Sửa</button>
         <button type="button" data-act="del">Xóa</button>
       </div>
     `;
+    card.querySelector<HTMLElement>(".note-title-label")!.title = note.source;
     card.querySelector(".note-body")!.textContent = note.content;
 
     card.querySelector('[data-act="copy"]')!.addEventListener("click", async (e) => {
@@ -514,10 +521,7 @@ function renderNotes() {
       btn.textContent = "Đã chép";
       setTimeout(() => (btn.textContent = "Sao chép"), 1000);
     });
-    card.querySelector('[data-act="pin"]')!.addEventListener("click", async () => {
-      await invoke("toggle_pin_note", { id: note.id });
-      await loadNotes();
-    });
+    card.querySelector('[data-act="edit"]')!.addEventListener("click", () => openNoteEditor(note));
     card.querySelector('[data-act="del"]')!.addEventListener("click", async () => {
       await invoke("delete_note", { id: note.id });
       await loadNotes();
@@ -525,6 +529,53 @@ function renderNotes() {
 
     listEl.appendChild(card);
   }
+}
+
+function openNoteEditor(note: Note) {
+  transitions = transitions.then(async () => {
+    const dialog = document.querySelector<HTMLDialogElement>("#edit-note-modal")!;
+    if (document.querySelector("dialog[open]")) return;
+
+    const form = dialog.querySelector("form")!;
+    const title = dialog.querySelector<HTMLInputElement>("#edit-note-title")!;
+    const content = dialog.querySelector<HTMLTextAreaElement>("#edit-note-content")!;
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const cancel = form.querySelector<HTMLButtonElement>(".btn-ghost")!;
+    const error = form.querySelector<HTMLElement>('[role="alert"]')!;
+    title.value = note.source;
+    content.value = note.content;
+    error.textContent = "";
+    dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
+    cancel.onclick = () => dialog.close();
+    dialog.onclose = () => {
+      const current = accounts.find(account => account.id === activeId);
+      if (!toolMode && current && !nativePlatforms.has(current.platform) && current.url !== "native://signal") {
+        transitions = transitions.then(async () => {
+          if (!toolMode && current.id === activeId && !document.querySelector("dialog[open]")) {
+            await invoke("set_modal_open", { open: false });
+          }
+        }).catch(reportError);
+      }
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      error.textContent = "";
+      submit.disabled = cancel.disabled = true;
+      try {
+        await invoke("update_note", { id: note.id, source: title.value, content: content.value });
+      } catch (reason) {
+        error.textContent = String(reason);
+        return;
+      } finally {
+        submit.disabled = cancel.disabled = false;
+      }
+      dialog.close();
+      await loadNotes().catch(reportError);
+    };
+    await invoke("set_modal_open", { open: true });
+    dialog.showModal();
+  }).catch(reportError);
 }
 
 async function enterApp() {
@@ -574,14 +625,26 @@ function bindShell() {
     await invoke("toggle_note_panel", { open: noteOpen });
   };
 
-  document.getElementById("btn-save-note")!.onclick = async () => {
-    const input = document.getElementById("note-input") as HTMLTextAreaElement;
-    const source = (document.getElementById("note-source") as HTMLSelectElement).value;
-    await invoke("add_note", { source, content: input.value });
-    input.value = "";
-    (document.getElementById("note-search") as HTMLInputElement).value = "";
-    await loadNotes();
-    document.querySelector(".note-card:not(.pinned)")?.scrollIntoView({block:"nearest",inline:"nearest"});
+  const composer = document.querySelector<HTMLFormElement>("#note-composer")!;
+  const noteInput = document.querySelector<HTMLTextAreaElement>("#note-input")!;
+  const noteTitle = document.querySelector<HTMLInputElement>("#note-title")!;
+  const saveNote = document.querySelector<HTMLButtonElement>("#btn-save-note")!;
+  composer.onsubmit = async event => {
+    event.preventDefault();
+    const content = noteInput.value.trim();
+    if (saveNote.disabled || !content) return;
+    saveNote.disabled = true;
+    try {
+      await invoke("add_note", { source: noteTitle.value, content });
+      composer.reset();
+      document.querySelector<HTMLInputElement>("#note-search")!.value = "";
+      await loadNotes();
+      document.querySelector(".note-card")?.scrollIntoView({block:"nearest",inline:"nearest"});
+    } catch (error) {
+      reportError(error);
+    } finally {
+      saveNote.disabled = false;
+    }
   };
 
   document.getElementById("note-search")!.addEventListener("input", renderNotes);
@@ -620,6 +683,15 @@ function bindShell() {
 
   window.addEventListener("keydown", (e) => {
     if (document.querySelector("dialog[open]")) return;
+    if (!e.defaultPrevented && !e.isComposing && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" && !toolMode) {
+      const search = document.querySelector<HTMLInputElement>(".zalo:not([hidden]) .z-layout:not([hidden]) .z-search input");
+      if (search?.getClientRects().length) {
+        e.preventDefault();
+        search.focus();
+        search.select();
+      }
+      return;
+    }
     if (e.metaKey && e.key >= "1" && e.key <= "9") {
       const idx = parseInt(e.key, 10) - 1;
       if (accounts[idx]) {

@@ -1,1 +1,1 @@
-{"default":{"identifier":"default","description":"IPC for the bundled Sam-AIO UI only. Remote chat/AI pages get no IPC.","local":true,"webviews":["shell"],"permissions":["core:default"]}}
+{"default":{"identifier":"default","description":"IPC for the bundled Sam Messenger UI only. Remote chat/AI pages get no IPC.","local":true,"webviews":["shell"],"permissions":["core:default"]}}

@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Ghi âm tin nhắn Telegram trong Sam-AIO.</string>
+  <string>Ghi âm tin nhắn Telegram trong Sam Messenger.</string>
   <key>NSCameraUsageDescription</key>
-  <string>Quay tin nhắn video Telegram trong Sam-AIO.</string>
+  <string>Quay tin nhắn video Telegram trong Sam Messenger.</string>
 </dict>
 </plist>

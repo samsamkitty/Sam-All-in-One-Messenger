@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "IPC for the bundled Sam-AIO UI only. Remote chat/AI pages get no IPC.",
+  "description": "IPC for the bundled Sam Messenger UI only. Remote chat/AI pages get no IPC.",
   "webviews": ["shell"],
   "local": true,
   "permissions": [

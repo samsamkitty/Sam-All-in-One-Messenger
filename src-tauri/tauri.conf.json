@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Sam-AIO",
+  "productName": "Sam Messenger",
   "version": "0.2.8",
   "identifier": "com.sam.aio",
   "build": {

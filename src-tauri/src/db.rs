@@ -20,7 +20,6 @@ pub struct Note {
     pub id: i64,
     pub source: String,
     pub content: String,
-    pub pinned: bool,
     pub created_at: String,
 }
 
