@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Sam Messenger — Liquid Glass light and dark interface on macOS Apple Silicon" width="100%" />
+<img src="assets/banner.svg" alt="Sam Messenger — Liquid Glass Light chat window on macOS Apple Silicon" width="100%" />
 
 <h1>Sam Messenger</h1>
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.10_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.11_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.11/Sam-Messenger_0.2.11_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-security-model)
@@ -32,7 +32,12 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 
 </div>
 
-## What’s new in v0.2.10
+## What’s new in v0.2.11
+
+- **Switching chats** in Zalo, Telegram, Signal and WhatsApp keeps the current conversation visible until the next one is ready. If you click several chats in a row, the last selection wins.
+- **The conversation list** keeps unchanged rows in place when new messages arrive or unread counts change.
+
+## What shipped in v0.2.10
 
 - **Liquid Glass interface** with bright glass surfaces, ice borders and blue accents across the native chat views.
 - **Light/Dark toggle** via the moon or sun button placed before the **+** button on the dock; your choice is saved for the next launch.
@@ -187,7 +192,7 @@ Profiles and account data live outside the application bundle in `~/Library/Appl
 ## 📦 Installation
 
 
-1. Download [**Sam-Messenger_0.2.10_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg) for Apple Silicon (macOS 12+). The [release page](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.10) also lists the [SHA-256 file](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg.sha256).
+1. Download [**Sam-Messenger_0.2.11_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.11/Sam-Messenger_0.2.11_aarch64.dmg) for Apple Silicon (macOS 12+). The [release page](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.11) also lists the [SHA-256 file](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.11/Sam-Messenger_0.2.11_aarch64.dmg.sha256).
 2. Quit Sam Messenger, open the DMG and drag **Sam Messenger.app** to **Applications**. Replace the existing copy when prompted. The upgrade uses the existing profiles and notes.
 
 > [!NOTE]
@@ -266,6 +271,7 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 
 | Version | Highlights |
 | :--- | :--- |
+| **0.2.11** | Reduced flicker when switching chats and refreshing the conversation list in Zalo, Telegram, Signal and WhatsApp. |
 | **0.2.10** | Liquid Glass interface, Light/Dark toggle before **+** with saved preference, dock logo overlap fix, SamUNC removed from Signal, and a fix for deleting Signal messages on this device. |
 | **0.2.9** | Sam Messenger name and logo, industrial UI, bottom account tabs, and editable notes with custom titles. |
 | **0.2.8** | Signal upload progress and resume, Telegram file drops, voice note and Sam-Tool fixes, tighter IPC checks. |

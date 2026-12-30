@@ -51,6 +51,7 @@ export class ZaloTools{
  private keyOf(m:Message){return m.msgId||m.cliMsgId||String(m.ts)}
  private get id(){return this.h.current()}
  private get thread(){return this.h.threads().find(t=>t.id===this.id)}
+ rowLabel(id:string){return this.labels[id]||""}
  private btn=(text:string,fn:()=>unknown,cls='')=>{
  const b=el('button',text,'zt-button '+cls);b.type='button';
  b.onclick=async e=>{e.preventDefault();e.stopPropagation();if(b.disabled)return;b.disabled=true;try{await fn()}catch(err){this.h.error(err)}finally{b.disabled=false}};return b};

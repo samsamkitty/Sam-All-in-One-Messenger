@@ -1,38 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-labelledby="title desc">
-  <title id="title">Sam Messenger — Liquid Glass</title>
-  <desc id="desc">Sam Messenger logo and wordmark beside overlapping light and dark Liquid Glass chat windows, with glass docks holding colored app dots, a moon or sun theme icon and a plus button.</desc>
-  <defs>
-    <linearGradient id="bgBase" x1="0" y1="0" x2="1200" y2="400" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#e6f5ff"/>
-      <stop offset="0.52" stop-color="#b9caff"/>
-      <stop offset="1" stop-color="#eadfff"/>
-    </linearGradient>
-    <radialGradient id="bgWhite" cx="30%" cy="40%" r="62%">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/>
-      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="bgBlue" cx="88%" cy="96%" r="58%">
-      <stop offset="0" stop-color="#75baff" stop-opacity="0.8"/>
-      <stop offset="0.55" stop-color="#75baff" stop-opacity="0.3"/>
-      <stop offset="1" stop-color="#75baff" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="shadowBlur" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB">
-      <feGaussianBlur stdDeviation="12"/>
-    </filter>
-    <clipPath id="lightClip">
-      <rect x="510" y="38" width="492" height="258" rx="22"/>
-    </clipPath>
-    <clipPath id="darkClip">
-      <rect x="645" y="108" width="492" height="258" rx="22"/>
-    </clipPath>
-  </defs>
-
-  <rect width="1200" height="400" fill="url(#bgBase)"/>
-  <rect width="1200" height="400" fill="url(#bgWhite)"/>
-  <rect width="1200" height="400" fill="url(#bgBlue)"/>
-
-  <g transform="translate(60 64) scale(1.1875)" fill="#1263ed">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="480" viewBox="0 0 1200 480" font-family="Arial, sans-serif">
+<title>Sam Messenger — Liquid Glass Light</title>
+<defs>
+  <linearGradient id="sky" x2="1" y2=".55"><stop stop-color="#d6f6ff"/><stop offset=".44" stop-color="#f3f8ff"/><stop offset="1" stop-color="#c2d3ff"/></linearGradient>
+  <linearGradient id="wave" x1=".1" y1=".6" x2=".9" y2=".4"><stop stop-color="#91ebf7" stop-opacity=".2"/><stop offset=".5" stop-color="#52ceff"/><stop offset="1" stop-color="#937aff"/></linearGradient>
+  <linearGradient id="glass" x2=".36" y2="1"><stop stop-color="white" stop-opacity=".96"/><stop offset=".7" stop-color="#f5faff" stop-opacity=".67"/><stop offset="1" stop-color="#eefbff" stop-opacity=".82"/></linearGradient>
+  <linearGradient id="blue" x2="1" y2="1"><stop stop-color="#39baff"/><stop offset="1" stop-color="#205af5"/></linearGradient>
+  <filter id="shade" x="-45%" y="-50%" width="190%" height="220%"><feGaussianBlur stdDeviation="14"/></filter>
+  <clipPath id="frame"><rect width="1200" height="480" rx="32"/></clipPath>
+  <g id="row"><circle r="18"/><path d="M32 -6h72" stroke="#274574" stroke-width="7" stroke-linecap="round"/><path d="M32 8h94" stroke="#8ca5c8" stroke-width="5" stroke-linecap="round"/></g>
+  <path id="plane" d="M-11 -2L11 -10L4 11L0 3L6 -5L-3 1Z" fill="white"/>
+</defs>
+<g clip-path="url(#frame)">
+<rect width="1200" height="480" fill="url(#sky)"/>
+<g fill="url(#wave)" stroke="white" stroke-opacity=".82" stroke-width="2">
+  <path d="M180 530C760 468 556 12 1096 -50H1280V530Z" opacity=".48"/>
+  <path d="M-30 441C319 574 473 384 747 195S1119 164 1270 6V520H-30Z" opacity=".64"/>
+  <path d="M170 530C555 328 848 580 1240 152V520Z"/>
+  <path d="M380 510Q874 290 1240 388V520Z" fill="url(#glass)" opacity=".6"/>
+</g>
+<g fill="#1357bb" opacity=".24" filter="url(#shade)"><rect x="65" y="80" width="82" height="82" rx="24"/><rect x="563" y="70" width="573" height="378" rx="32"/></g>
+<rect x="60" y="60" width="92" height="92" rx="25" fill="url(#glass)" stroke="white" stroke-width="2"/>
+  <g transform="translate(69 69) scale(1.15625)" fill="#1263ed">
     <g>
       <path d="M16 6H44V13H9Z"/>
       <rect x="47" y="6" width="9" height="7"/>
@@ -48,96 +36,19 @@
       <path d="M8 26H42V31H13Z"/>
     </g>
   </g>
-
-  <text x="64" y="211" fill="#102146" font-family="Arial, sans-serif" font-size="49" font-weight="700">Sam Messenger</text>
-  <text x="66" y="262" fill="#2755a6" font-family="Arial, sans-serif" font-size="27" font-weight="400">Liquid Glass</text>
-  <text x="66" y="327" fill="#334973" font-family="Arial, sans-serif" font-size="17" font-weight="400" xml:space="preserve">macOS   /   Apple Silicon</text>
-
-  <rect x="510" y="38" width="492" height="258" rx="22" fill="#102146" fill-opacity="0.12" transform="translate(0 10)" filter="url(#shadowBlur)"/>
-  <rect x="510" y="38" width="492" height="258" rx="22" fill="#ffffff" fill-opacity="0.78"/>
-  <g clip-path="url(#lightClip)">
-    <rect x="510" y="38" width="145" height="258" fill="#ffffff" fill-opacity="0.30"/>
-    <line x1="655" y1="38" x2="655" y2="296" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1"/>
-    <rect x="522" y="52" width="121" height="22" rx="11" fill="#ffffff" fill-opacity="0.55" stroke="#ffffff" stroke-opacity="0.52"/>
-    <circle cx="535" cy="62" r="3.6" fill="none" stroke="#2755a6" stroke-opacity="0.45" stroke-width="1.4"/>
-    <path d="M537.7 64.7l3.8 3.8" fill="none" stroke="#2755a6" stroke-opacity="0.45" stroke-width="1.4" stroke-linecap="round"/>
-    <rect x="548" y="61" width="42" height="4" rx="2" fill="#102146" fill-opacity="0.12"/>
-
-    <circle cx="538" cy="95" r="10.5" fill="#ffb3c1"/>
-    <rect x="558" y="89" width="48" height="4" rx="2" fill="#102146" fill-opacity="0.16"/>
-    <rect x="558" y="98" width="30" height="4" rx="2" fill="#102146" fill-opacity="0.12"/>
-    <circle cx="538" cy="132" r="10.5" fill="#9be7d0"/>
-    <rect x="558" y="126" width="48" height="4" rx="2" fill="#102146" fill-opacity="0.16"/>
-    <rect x="558" y="135" width="30" height="4" rx="2" fill="#102146" fill-opacity="0.12"/>
-    <circle cx="538" cy="169" r="10.5" fill="#cdd6ff"/>
-    <rect x="558" y="163" width="48" height="4" rx="2" fill="#102146" fill-opacity="0.16"/>
-    <rect x="558" y="172" width="30" height="4" rx="2" fill="#102146" fill-opacity="0.12"/>
-    <circle cx="538" cy="206" r="10.5" fill="#ffd6a5"/>
-    <rect x="558" y="200" width="48" height="4" rx="2" fill="#102146" fill-opacity="0.16"/>
-    <rect x="558" y="209" width="30" height="4" rx="2" fill="#102146" fill-opacity="0.12"/>
-
-    <rect x="838" y="60" width="148" height="40" rx="13" fill="#2879ff"/>
-    <rect x="852" y="71" width="88" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.92"/>
-    <rect x="852" y="82" width="60" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.62"/>
-    <rect x="671" y="110" width="172" height="46" rx="13" fill="#94a3b8" fill-opacity="0.22" stroke="#ffffff" stroke-opacity="0.4"/>
-    <rect x="685" y="123" width="112" height="4.5" rx="2.25" fill="#102146" fill-opacity="0.24"/>
-    <rect x="685" y="135" width="80" height="4.5" rx="2.25" fill="#102146" fill-opacity="0.17"/>
-    <rect x="862" y="166" width="124" height="40" rx="13" fill="#2879ff"/>
-    <rect x="876" y="177" width="72" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.92"/>
-    <rect x="876" y="188" width="44" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.62"/>
-
-    <rect x="522" y="242" width="468" height="42" rx="21" fill="#ffffff" fill-opacity="0.52" stroke="#ffffff" stroke-opacity="0.9" stroke-width="1"/>
-    <circle cx="590" cy="263" r="6" fill="#2879ff" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1"/>
-    <circle cx="642" cy="263" r="6" fill="#34c759" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1"/>
-    <circle cx="694" cy="263" r="6" fill="#ff9f0a" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1"/>
-    <circle cx="746" cy="263" r="6" fill="#ff375f" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1"/>
-    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" fill="none" stroke="#2755a6" stroke-opacity="0.82" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(896.6 253.6) scale(0.78)"/>
-    <path d="M950 255v16M942 263h16" fill="none" stroke="#2755a6" stroke-opacity="0.82" stroke-width="1.8" stroke-linecap="round"/>
-  </g>
-  <rect x="510" y="38" width="492" height="258" rx="22" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-
-  <rect x="645" y="108" width="492" height="258" rx="22" fill="#102146" fill-opacity="0.12" transform="translate(0 10)" filter="url(#shadowBlur)"/>
-  <rect x="645" y="108" width="492" height="258" rx="22" fill="#b9caff"/>
-  <rect x="645" y="108" width="492" height="258" rx="22" fill="#10182e" fill-opacity="0.94"/>
-  <g clip-path="url(#darkClip)">
-    <rect x="645" y="108" width="145" height="258" fill="#ffffff" fill-opacity="0.05"/>
-    <line x1="790" y1="108" x2="790" y2="366" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1"/>
-    <rect x="657" y="122" width="121" height="22" rx="11" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.16"/>
-    <circle cx="670" cy="132" r="3.6" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.4"/>
-    <path d="M672.7 134.7l3.8 3.8" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.4" stroke-linecap="round"/>
-    <rect x="683" y="131" width="42" height="4" rx="2" fill="#ffffff" fill-opacity="0.18"/>
-
-    <circle cx="673" cy="165" r="10.5" fill="#ffb3c1"/>
-    <rect x="693" y="159" width="48" height="4" rx="2" fill="#ffffff" fill-opacity="0.24"/>
-    <rect x="693" y="168" width="30" height="4" rx="2" fill="#ffffff" fill-opacity="0.16"/>
-    <circle cx="673" cy="202" r="10.5" fill="#9be7d0"/>
-    <rect x="693" y="196" width="48" height="4" rx="2" fill="#ffffff" fill-opacity="0.24"/>
-    <rect x="693" y="205" width="30" height="4" rx="2" fill="#ffffff" fill-opacity="0.16"/>
-    <circle cx="673" cy="239" r="10.5" fill="#cdd6ff"/>
-    <rect x="693" y="233" width="48" height="4" rx="2" fill="#ffffff" fill-opacity="0.24"/>
-    <rect x="693" y="242" width="30" height="4" rx="2" fill="#ffffff" fill-opacity="0.16"/>
-    <circle cx="673" cy="276" r="10.5" fill="#ffd6a5"/>
-    <rect x="693" y="270" width="48" height="4" rx="2" fill="#ffffff" fill-opacity="0.24"/>
-    <rect x="693" y="279" width="30" height="4" rx="2" fill="#ffffff" fill-opacity="0.16"/>
-
-    <rect x="973" y="130" width="148" height="40" rx="13" fill="#2879ff"/>
-    <rect x="987" y="141" width="88" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.92"/>
-    <rect x="987" y="152" width="60" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.62"/>
-    <rect x="806" y="180" width="172" height="46" rx="13" fill="#cbd5e1" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.2"/>
-    <rect x="820" y="193" width="112" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.34"/>
-    <rect x="820" y="205" width="80" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.22"/>
-    <rect x="997" y="236" width="124" height="40" rx="13" fill="#2879ff"/>
-    <rect x="1011" y="247" width="72" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.92"/>
-    <rect x="1011" y="258" width="44" height="4.5" rx="2.25" fill="#ffffff" fill-opacity="0.62"/>
-
-    <rect x="657" y="312" width="468" height="42" rx="21" fill="#ffffff" fill-opacity="0.12" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1"/>
-    <circle cx="725" cy="333" r="6" fill="#2879ff" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1"/>
-    <circle cx="777" cy="333" r="6" fill="#34c759" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1"/>
-    <circle cx="829" cy="333" r="6" fill="#ff9f0a" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1"/>
-    <circle cx="881" cy="333" r="6" fill="#ff375f" stroke="#ffffff" stroke-opacity="0.4" stroke-width="1"/>
-    <circle cx="1041" cy="333" r="3.2" fill="none" stroke="#ffffff" stroke-opacity="0.86" stroke-width="1.7"/>
-    <path d="M1041 326.5v-2.5M1041 339.5v2.5M1034.5 333h-2.5M1047.5 333h2.5M1036.4 328.4l-1.8-1.8M1045.6 337.6l1.8 1.8M1045.6 328.4l1.8-1.8M1036.4 337.6l-1.8 1.8" fill="none" stroke="#ffffff" stroke-opacity="0.86" stroke-width="1.7" stroke-linecap="round"/>
-    <path d="M1085 325v16M1077 333h16" fill="none" stroke="#ffffff" stroke-opacity="0.86" stroke-width="1.8" stroke-linecap="round"/>
-  </g>
-  <rect x="645" y="108" width="492" height="258" rx="22" fill="none" stroke="#ffffff" stroke-width="1.5"/>
-</svg>
+<text x="56" y="234" font-size="56" font-weight="700" letter-spacing="-2.5" fill="#102453">Sam Messenger</text>
+<text x="60" y="284" fill="#195bd0" font-size="29" letter-spacing="-.6">Liquid Glass Light</text>
+<text x="62" y="398" fill="#3c5680" font-size="18" font-weight="600" letter-spacing=".4">macOS  ·  Apple Silicon</text>
+<rect x="548" y="47" width="592" height="386" rx="29" fill="url(#glass)" stroke="white" stroke-width="2.5"/>
+<path d="M746 48V432M746 119H1139" stroke="#abc4e2" stroke-opacity=".62"/>
+<circle cx="579" cy="78" r="6" fill="#ff655f"/><circle cx="599" cy="78" r="6" fill="#ffbe44"/><circle cx="619" cy="78" r="6" fill="#2ace63"/>
+<rect x="559" y="113" width="176" height="57" rx="16" fill="#c7e3ff" stroke="white"/>
+<use xlink:href="#row" x="588" y="141" fill="url(#blue)"/><use xlink:href="#row" x="588" y="204" fill="#36cfa7"/><use xlink:href="#row" x="588" y="267" fill="#9682ff"/><use xlink:href="#row" x="588" y="330" fill="#ff9d75"/><use xlink:href="#row" x="588" y="393" fill="#3db7fa"/>
+<use xlink:href="#plane" x="588" y="141"/><use xlink:href="#row" x="792" y="84" fill="url(#blue)"/><use xlink:href="#plane" x="792" y="84"/>
+<path d="M1061 83h.1m10 0h.1m10 0h.1" stroke="#6482b5" stroke-width="5" stroke-linecap="round"/>
+<rect x="772" y="146" width="196" height="48" rx="21" fill="white"/><text x="792" y="176" fill="#163260" font-size="17">Coffee at 10?</text><text x="925" y="178" fill="#657a95" font-size="11">9:42</text>
+<rect x="866" y="210" width="248" height="49" rx="22" fill="url(#blue)"/><text x="888" y="241" font-size="17" fill="white">See you there!</text><path d="M1075 236l4 4 9-10m-2 7 3 3 9-10" stroke="white" stroke-width="2" fill="none"/>
+<rect x="772" y="275" width="230" height="56" rx="23" fill="url(#glass)" stroke="white"/><circle cx="802" cy="303" r="17" fill="url(#blue)"/><path d="M798 296v14l11-7Z" fill="white"/>
+<path d="M832 301v4m6-8v12m6-16v20m6-24v28m6-21v14m6-10v6m6-10v14m6-18v22m6-19v16m6-19v22m6-16v10m6-7v4m6-9v14m6-21v28m6-22v16m6-12v8m6-6v4" stroke="#508bfa" stroke-width="3.5" stroke-linecap="round"/><text x="947" y="308" fill="#526e97" font-size="14">0:08</text>
+<rect x="770" y="360" width="345" height="49" rx="24" fill="url(#glass)" stroke="white"/><path d="M790 385h16m-8-8v16" stroke="#4281e1" stroke-width="2.5" stroke-linecap="round"/><text x="825" y="390" font-size="16" fill="#7186ac">Message</text><circle cx="1090" cy="385" r="18" fill="url(#blue)"/><use xlink:href="#plane" x="1090" y="385"/>
+</g></svg>

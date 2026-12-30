@@ -165,6 +165,8 @@ export class NativeChatView {
   private pendingZaloRefresh = false;
   private busy = false;
   private historyVersion = 0;
+  private openToken = 0;
+  private pendingOpen?: { id: string; token: number };
   private extra?:ZaloTools;
   private closeDirectory?: () => void;
   private concealed=new Set<string>();
@@ -982,6 +984,7 @@ export class NativeChatView {
     this.get(".z-password").hidden = true;
     this.get<HTMLInputElement>(".z-password input").value = "";
     this.pauseTyping();
+    this.cancelPendingOpen();
     this.generation++;
     this.get(".z-error").hidden = true;
     this.get(".z-login img").removeAttribute("src");
@@ -1348,7 +1351,7 @@ export class NativeChatView {
   }
 
   private threadRowSig(t: Thread) {
-    return `${t.name}|${t.last}|${t.lastTs}|${t.unread}|${t.muted ? 1 : 0}|${t.pinned ? 1 : 0}|${t.archived ? 1 : 0}|${t.unreadMark ? 1 : 0}|${t.avatar || ""}|${t.status?.onlineUntil || 0}`;
+    return `${t.name}|${t.last}|${t.lastTs}|${t.unread}|${t.muted ? 1 : 0}|${t.pinned ? 1 : 0}|${t.archived ? 1 : 0}|${t.unreadMark ? 1 : 0}|${t.avatar || ""}|${t.status?.onlineUntil || 0}|${t.group ? 1 : 0}${this.extra ? "|" + this.extra.rowLabel(t.id) : ""}`;
   }
 
   private selectSidebarRow(prevId: string, id: string, active?: Thread) {
@@ -1405,31 +1408,9 @@ export class NativeChatView {
     const foldedQuery = this.extra ? fold(query) : query;
     const previous = this.telegramRows;
     this.telegramRows = new Map();
-    const fragment = document.createDocumentFragment();
-    for (const t of this.threads) {
+    const rows: HTMLElement[] = [];
+    const makeRow = (t: Thread, sig: string) => {
       const name = t.name || t.id;
-      if (this.extra&&!this.extra.matches(t)) continue;
-      const matchesUsername = this.platform === "telegram" && t.username &&
-        ("@" + t.username.toLowerCase()).includes(query);
-      const lowerName = name.toLocaleLowerCase();
-      if (query && !matchesUsername && !(this.extra ? fold(lowerName) : lowerName).includes(foldedQuery)) continue;
-      if (this.telegramFolder && !this.inTelegramFolder(t,this.telegramFolder)) continue;
-      if (!this.telegramFolder && (this.platform === "telegram" || this.platform === "signal") && !!t.archived !== (this.filter === "archived")) continue;
-      if (this.filter === "unread" && t.unread <= 0 && !t.unreadMark) continue;
-      if (!["all","unread","archived"].includes(this.filter) && this.filter !== t.kind) continue;
-      const sig = this.extra ? "" : this.threadRowSig(t);
-      const cached = previous.get(t.id);
-      if (cached && !this.extra && cached.sig === sig && cached.unread === t.unread) {
-        cached.row.classList.toggle("selected", t.id === this.current);
-        cached.row.classList.toggle("has-unread", t.unread > 0);
-        const ava = cached.row.querySelector<HTMLElement>(".z-ava");
-        if (ava && !ava.querySelector("img") && this.platform !== "zalo" && !t.id.startsWith("export:")) {
-          this.pictureObserver.observe(ava);
-        }
-        this.telegramRows.set(t.id, cached);
-        fragment.append(cached.row);
-        continue;
-      }
       const row = node("button", (t.id === this.current ? "selected" : "") + (t.unread > 0 ? " has-unread" : ""), "");
       row.dataset.id = t.id;
       const summary = node("span", "z-mid", "");
@@ -1498,9 +1479,65 @@ export class NativeChatView {
       row.onclick = () => this.open(t.id);
       row.onpointerenter = () => this.schedulePrefetch(t);
       this.telegramRows.set(t.id, {sig, row, unread:t.unread});
-      fragment.append(row);
+      return row;
+    };
+    for (const t of this.threads) {
+      const name = t.name || t.id;
+      if (this.extra&&!this.extra.matches(t)) continue;
+      const matchesUsername = this.platform === "telegram" && t.username &&
+        ("@" + t.username.toLowerCase()).includes(query);
+      const lowerName = name.toLocaleLowerCase();
+      if (query && !matchesUsername && !(this.extra ? fold(lowerName) : lowerName).includes(foldedQuery)) continue;
+      if (this.telegramFolder && !this.inTelegramFolder(t,this.telegramFolder)) continue;
+      if (!this.telegramFolder && (this.platform === "telegram" || this.platform === "signal") && !!t.archived !== (this.filter === "archived")) continue;
+      if (this.filter === "unread" && t.unread <= 0 && !t.unreadMark) continue;
+      if (!["all","unread","archived"].includes(this.filter) && this.filter !== t.kind) continue;
+      const sig = this.threadRowSig(t);
+      const cached = previous.get(t.id);
+      if (cached && cached.sig === sig && cached.unread === t.unread) {
+        cached.row.classList.toggle("selected", t.id === this.current);
+        cached.row.classList.toggle("has-unread", t.unread > 0);
+        const ava = cached.row.querySelector<HTMLElement>(".z-ava");
+        if (ava && !ava.querySelector("img") && this.platform !== "zalo" && !t.id.startsWith("export:")) {
+          this.pictureObserver.observe(ava);
+        }
+        this.telegramRows.set(t.id, cached);
+        rows.push(cached.row);
+        continue;
+      }
+      rows.push(makeRow(t, sig));
     }
-    list.replaceChildren(fragment);
+    const keep = new Set(rows);
+    for (const child of Array.from(list.children)) {
+      if (!keep.has(child as HTMLElement)) child.remove();
+    }
+    const existing = Array.from(list.children) as HTMLElement[];
+    const desiredIndex = new Map<HTMLElement, number>();
+    rows.forEach((row, index) => desiredIndex.set(row, index));
+    const sequence = existing.map(row => desiredIndex.get(row)!);
+    const tails: number[] = [];
+    const previousIndex = new Array<number>(sequence.length).fill(-1);
+    for (let i = 0; i < sequence.length; i++) {
+      let lo = 0, hi = tails.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sequence[tails[mid]] < sequence[i]) lo = mid + 1; else hi = mid;
+      }
+      if (lo > 0) previousIndex[i] = tails[lo - 1];
+      tails[lo] = i;
+    }
+    const stationary = new Set<HTMLElement>();
+    for (let i = tails.length ? tails[tails.length - 1] : -1; i >= 0; i = previousIndex[i]) {
+      stationary.add(existing[i]);
+    }
+    let anchor: HTMLElement | null = null;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const row = rows[i];
+      if (!stationary.has(row) && (row.parentElement !== list || row.nextElementSibling !== anchor)) {
+        list.insertBefore(row, anchor);
+      }
+      anchor = row;
+    }
     if (!list.childElementCount)
       list.append(
         node("p", "", query ? "Không có kết quả" : this.filter === "unread" ? "Không còn tin chưa đọc" : this.platform === "whatsapp" && this.filter === "all" ? "Chưa nhận hội thoại. Mở WhatsApp trên điện thoại hoặc nhập lịch sử từ tệp." : this.platform === "signal" && this.filter === "all" ? "Để nhận lịch sử, thêm profile Signal mới và chọn Chuyển lịch sử khi quét QR." : "Chưa có hội thoại"),
@@ -1924,6 +1961,7 @@ export class NativeChatView {
   }
 
   private hideChat(id:string){
+    this.cancelPendingOpen();
     if(!id){this.concealed.clear();return}
     this.concealed.add(id);this.threads=this.threads.filter(t=>t.id!==id);
     this.recent.delete(id);this.drafts.delete(id);this.mentionDrafts.delete(id);this.previews.clear();this.pictures.clear();
@@ -1948,13 +1986,54 @@ export class NativeChatView {
     const hit=Array.from(log.querySelectorAll<HTMLElement>(".z-bubble")).find(b=>mid?b.dataset.mid===mid:b.dataset.ts===String(ts))||log.querySelector<HTMLElement>('[data-ts="'+ts+'"]');
     if(hit){hit.classList.add("zt-hit");hit.scrollIntoView({block:"center"})}
   }
+  private cancelPendingOpen() {
+    this.openToken++;
+    this.pendingOpen = undefined;
+  }
   private open(id: string, snapshot?:Message[]) {
     if(this.concealed.has(id))return;
-    if (!snapshot && this.current === id && this.messages.length) {
+    if (!snapshot && this.current === id && (this.messages.length || this.pendingOpen)) {
+      this.cancelPendingOpen();
       this.closeDirectory?.();
       this.input.focus();
       return;
     }
+    const recent = snapshot ? undefined : this.recent.get(id);
+    if (snapshot || recent) {
+      this.cancelPendingOpen();
+      this.openNow(id, snapshot, undefined, false);
+      return;
+    }
+    if (this.pendingOpen?.id === id) return;
+    const token = ++this.openToken;
+    const generation = this.generation;
+    this.pendingOpen = { id, token };
+    const warm = this.platform === "telegram" ? this.telegramWarm : undefined;
+    const warmPage = warm?.id === id && this.threads.some(row => row.id === id && row.lastTs === warm.timestamp)
+      ? warm.page : undefined;
+    void (async () => {
+      let rows: Message[] | undefined;
+      let read = false;
+      if (warmPage) {
+        rows = await warmPage.catch(() => undefined);
+        if (token !== this.openToken || this.pendingOpen?.token !== token) return;
+        read = !!rows;
+      }
+      if (!rows) {
+        rows = await this.call<Message[]>("open", { id });
+        if (token !== this.openToken || this.pendingOpen?.token !== token) return;
+      }
+      this.pendingOpen = undefined;
+      if (!this.alive || !this.ready || generation !== this.generation ||
+          this.root.hidden || this.concealed.has(id)) return;
+      this.openNow(id, undefined, rows, true, read);
+    })().catch(error => {
+      if (token !== this.openToken || this.pendingOpen?.token !== token) return;
+      this.pendingOpen = undefined;
+      if (this.alive && this.ready && generation === this.generation) this.error(error);
+    });
+  }
+  private openNow(id: string, snapshot?:Message[], preloaded?:Message[], commitPreloaded = false, readPreloaded = false) {
     const prevId = this.current;
     this.closeDirectory?.();
     this.extra?.switchChat();
@@ -2018,6 +2097,10 @@ export class NativeChatView {
       this.renderMessages(true,false,snapshot.length);
       return;
     }
+    if (commitPreloaded && preloaded) {
+      void this.load(true, undefined, preloaded, readPreloaded).catch(this.error);
+      return;
+    }
     const recent = this.recent.get(id);
     if (recent) {
       this.messages = recent;
@@ -2029,18 +2112,22 @@ export class NativeChatView {
     }
     void this.load(true).catch(this.error);
   }
-  private async load(open: boolean, before?: number | {ts: number; mid: string}) {
+  private async load(open: boolean, before?: number | {ts: number; mid: string}, preloaded?: Message[], readPreloaded = false) {
     const id = this.current;
     const version = before ? this.historyVersion : ++this.historyVersion;
-    const warm = this.telegramWarm;
-    let rows: Message[] | undefined;
-    if (open && warm?.id === id && this.threads.find(row => row.id === id)?.lastTs === warm.timestamp) {
-      rows = await warm.page.catch(() => undefined);
-      if (version !== this.historyVersion || id !== this.current || this.telegramSuspended) return;
-      if (rows) void this.call("read",{id}).catch(this.error);
+    let rows: Message[] | undefined = preloaded;
+    let read = readPreloaded;
+    if (!rows && open) {
+      const warm = this.telegramWarm;
+      if (warm?.id === id && this.threads.find(row => row.id === id)?.lastTs === warm.timestamp) {
+        rows = await warm.page.catch(() => undefined);
+        if (version !== this.historyVersion || id !== this.current || this.telegramSuspended) return;
+        if (rows) read = true;
+      }
     }
     rows ??= await this.call<Message[]>(open ? "open" : "history", {id,before});
     if (id !== this.current || version !== this.historyVersion || this.telegramSuspended) return;
+    if (read) void this.call("read",{id}).catch(this.error);
     if (this.platform === "whatsapp" && rows.length < 60 && !id.startsWith("export:") &&
       this.threads.find(t => t.id === id)?.canFetch && (before || !this.waRequested.has(id))) {
       this.waRequested.add(id);
@@ -2068,7 +2155,7 @@ export class NativeChatView {
     }
     this.cacheHistory(id, this.messages);
     // Skip re-rendering or do append-only when newly loaded messages match what is already painted.
-    if (!before && previous.length &&
+    if (!preloaded && !before && previous.length &&
       this.messages.length >= previous.length && (open || previous.length >= 60 || this.messages.length < 60) &&
       previous.every((m, i) => m === this.messages[i] || JSON.stringify(m) === JSON.stringify(this.messages[i]))) {
       if (previous.length !== this.messages.length) this.renderMessages(false, false, rows.length, previous.length);
@@ -4834,6 +4921,7 @@ export class NativeChatView {
 
   private closeTelegramThread() {
     this.closeDirectory?.();
+    this.cancelPendingOpen();
     this.historyVersion++;
     this.current = "";
     this.messages = [];
@@ -5345,6 +5433,7 @@ export class NativeChatView {
     }
   }
   hide() {
+    this.cancelPendingOpen();
     this.root.hidden = true;
     this.closeContextMenu();
     this.get(".z-dropzone").hidden = true;
@@ -5374,7 +5463,7 @@ export class NativeChatView {
       this.telegramSuspended = false;
       if (this.ready) {
         this.list();
-        if (!id && this.current) this.renderMessages(true,false,this.messages.length);
+        if (this.current) this.renderMessages(true,false,this.messages.length);
       }
     }
     if (this.platform === "telegram" && this.ready) {

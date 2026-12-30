@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Sam Messenger — giao diện Liquid Glass sáng và tối trên macOS Apple Silicon" width="100%" />
+<img src="assets/banner.svg" alt="Sam Messenger — cửa sổ chat Liquid Glass Light trên macOS Apple Silicon" width="100%" />
 
 <h1>Sam Messenger</h1>
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.10_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.11_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.11/Sam-Messenger_0.2.11_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
@@ -32,7 +32,12 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 
 </div>
 
-## Có gì mới trong v0.2.10
+## Có gì mới trong v0.2.11
+
+- **Chuyển hội thoại** trên Zalo, Telegram, Signal và WhatsApp mượt hơn. Trong lúc tải, ứng dụng giữ cuộc trò chuyện hiện tại trên màn hình. Nếu bấm liên tiếp, ứng dụng mở cuộc trò chuyện bạn chọn cuối cùng.
+- **Danh sách hội thoại** giữ nguyên các hàng không thay đổi khi có tin mới hoặc số tin chưa đọc thay đổi.
+
+## Những thay đổi đã phát hành trong v0.2.10
 
 - **Giao diện Liquid Glass** với bề mặt kính sáng, viền băng và điểm nhấn xanh trên các màn hình chat tích hợp.
 - **Chuyển Light/Dark** bằng nút trăng hoặc mặt trời nằm trước nút **+** trên dock; lựa chọn được lưu lại cho lần mở sau.
@@ -187,7 +192,7 @@ Hồ sơ và dữ liệu tài khoản được lưu riêng ngoài gói ứng d�
 ## 📦 Cài đặt
 
 
-1. Tải [**Sam-Messenger_0.2.10_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg) cho Apple Silicon (macOS 12 trở lên). [Trang phát hành](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.10) có kèm [tệp SHA-256](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg.sha256).
+1. Tải [**Sam-Messenger_0.2.11_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.11/Sam-Messenger_0.2.11_aarch64.dmg) cho Apple Silicon (macOS 12 trở lên). [Trang phát hành](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.11) có kèm [tệp SHA-256](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.11/Sam-Messenger_0.2.11_aarch64.dmg.sha256).
 2. Thoát Sam Messenger, mở DMG và kéo **Sam Messenger.app** vào **Applications**. Chọn thay thế khi được hỏi. Bản nâng cấp dùng lại hồ sơ, ghi chú hiện có.
 
 > [!NOTE]
@@ -266,6 +271,7 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
+| **0.2.11** | Giảm chớp khi chuyển cuộc trò chuyện và cập nhật danh sách trên Zalo, Telegram, Signal và WhatsApp. |
 | **0.2.10** | Giao diện Liquid Glass, chuyển Light/Dark trước nút **+** và lưu lựa chọn, sửa lỗi logo chồng trong dock, bỏ SamUNC khỏi Signal và sửa lỗi xóa tin nhắn Signal ở máy này. |
 | **0.2.9** | Tên và logo Sam Messenger, giao diện industrial, tab tài khoản dưới cùng và ghi chú có thể sửa với tiêu đề tự đặt. |
 | **0.2.8** | Tải tệp Signal có tiến độ và tiếp tục khi mạng gián đoạn, kéo thả Telegram, cải thiện ghi âm, Sam-Tool và kiểm tra quyền IPC. |
