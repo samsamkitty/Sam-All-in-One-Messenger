@@ -28,6 +28,29 @@ let noteOpen = false;
 let allNotes: Note[] = [];
 let unreadCounts: Record<string, number> = {};
 
+type Theme = "light" | "dark";
+const THEME_KEY = "sam_theme";
+let currentTheme: Theme = "light";
+try {
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  if (savedTheme === "light" || savedTheme === "dark") currentTheme = savedTheme;
+} catch { /* Ignore malformed preferences. */ }
+
+const THEME_ICONS: Record<Theme, string> = {
+  light: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>',
+  dark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>',
+};
+
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  const button = document.getElementById("btn-theme");
+  if (!button) return;
+  const label = theme === "light" ? "Chuyển sang giao diện tối" : "Chuyển sang giao diện sáng";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.innerHTML = THEME_ICONS[theme];
+}
+
 
 let selectedCategory = "Tất cả";
 let favTools: string[] = [];
@@ -578,6 +601,34 @@ function openNoteEditor(note: Note) {
   }).catch(reportError);
 }
 
+function bindDockEdgeSync() {
+  const stage = document.getElementById("center-stage")!;
+  const html = document.documentElement;
+  const resize = new ResizeObserver(() => syncDockEdge());
+  let observedAside: Element | null = null;
+  function syncDockEdge() {
+    const aside = document.querySelector<HTMLElement>(".zalo:not([hidden]) .z-layout:not([hidden]) > aside");
+    const edge = aside?.getClientRects().length ? aside.getBoundingClientRect().right + "px" : "";
+    if (html.style.getPropertyValue("--dock-edge") !== edge) {
+      if (edge) html.style.setProperty("--dock-edge", edge);
+      else html.style.removeProperty("--dock-edge");
+    }
+  }
+  function rescan() {
+    syncDockEdge();
+    const aside = document.querySelector(".zalo:not([hidden]) .z-layout:not([hidden]) > aside");
+    if (aside !== observedAside) {
+      if (observedAside) resize.unobserve(observedAside);
+      observedAside = aside;
+      if (aside) resize.observe(aside);
+    }
+  }
+  resize.observe(stage);
+  new MutationObserver(rescan).observe(stage, { childList: true });
+  new MutationObserver(rescan).observe(stage, { subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  rescan();
+}
+
 async function enterApp() {
   for (const account of accounts) {
     if (["telegram","signal","zalo","whatsapp"].includes(account.platform)) chatView(account).root.hidden = true;
@@ -596,6 +647,12 @@ async function bootstrap() {
 
 function bindShell() {
   updateInbox();
+  bindDockEdgeSync();
+  document.getElementById("btn-theme")!.onclick = () => {
+    currentTheme = currentTheme === "light" ? "dark" : "light";
+    applyTheme(currentTheme);
+    try { localStorage.setItem(THEME_KEY, currentTheme); } catch { /* Ignore unavailable storage. */ }
+  };
   document.getElementById("btn-open-tools")!.onclick = async () => {
     if (toolMode) {
       if (activeId) await selectAccount(activeId);
@@ -702,6 +759,7 @@ function bindShell() {
   });
 }
 
+applyTheme(currentTheme);
 bootstrap().catch(reportError);
 
 

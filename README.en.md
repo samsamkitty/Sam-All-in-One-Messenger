@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="" width="100%" />
+<img src="assets/banner.svg" alt="Sam Messenger — Liquid Glass light and dark interface on macOS Apple Silicon" width="100%" />
 
 <h1>Sam Messenger</h1>
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.9_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.10_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-security-model)
@@ -32,7 +32,14 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 
 </div>
 
-## What’s new in v0.2.9
+## What’s new in v0.2.10
+
+- **Liquid Glass interface** with bright glass surfaces, ice borders and blue accents across the native chat views.
+- **Light/Dark toggle** via the moon or sun button placed before the **+** button on the dock; your choice is saved for the next launch.
+- **Dock** fixes the Sam Messenger logo overlapping dock content.
+- **Signal** removes SamUNC (the local AI assistant) from the interface and fixes deleting Signal messages on this device.
+
+## What shipped in v0.2.9
 
 - **Sam Messenger** is the new app name. The blue S logo appears above conversation search and on the macOS app icon.
 - **Industrial interface** pairs graphite panels with steel-toned dividers and blue selection accents. Account tabs and utility buttons share a compact bottom bar with unread counts and drag-to-reorder account tabs. Press `⌘K` to focus conversation search.
@@ -41,7 +48,6 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 ## What shipped in v0.2.8
 
 - **Signal** shows upload progress, MB/s and estimated time remaining. Timeouts track activity. After a network drop the worker tries to resume at the server-confirmed offset within the same upload session. Quitting the app ends the session.
-- **[SamUNC for Signal](#samunc)** groups consecutive messages from the same sender into one reply, checks for repetition and supports per-group settings. It starts off by default.
 - **Telegram** accepts files dropped into the chat and validates the auto-delete interval. **WhatsApp and Signal** pass voice notes through private files to reduce memory copies.
 - **Sam-Tool** handles leading zeros in Vietnamese currency amounts, checks the 18-digit limit and password length, and clears the workspace when a tool closes.
 - **Security** changes restrict the origin of macOS app commands, redact raw Signal errors from logs and replace four yanked Rust package versions.
@@ -88,8 +94,8 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
       The UI uses <code>DocumentFragment</code>, chat caching and hover prefetch. Signal has a separate outbound queue.
     </td>
     <td width="50%" valign="top">
-      <h4>🎨 Industrial interface</h4>
-      Graphite panels, steel-toned dividers and blue selection accents across the native chat views. Drag-and-drop, <code>⌘V</code> screenshot paste, and an album lightbox with a floating bottom dock.
+      <h4>🎨 Liquid Glass interface</h4>
+      Bright glass surfaces, ice borders and blue selection accents across the native chat views, with Light/Dark switching and a saved preference. Drag-and-drop, <code>⌘V</code> screenshot paste, and an album lightbox with a floating bottom dock.
     </td>
   </tr>
 </table>
@@ -102,20 +108,11 @@ Built for Apple Silicon with <b>Rust</b> and Tauri.
 | :--- | :--- | :--- |
 | **Zalo** | `zalux-r` · Rust | Auto-rotating QR login · 1-on-1 & group chat · quoted replies · recall / delete · reactions · stickers / GIFs · multi-file send · E2EE voice · category labels · polls · reminders · contact cards · VietQR · synced media vault · PIN-hidden chats |
 | **Telegram** | `grammers` · MTProto | QR + 2FA · Folders · Topics · Polls & Quizzes · message translation · forward without sender/caption (Nicegram-style) · scheduled messages · Saved Messages & GIFs · Cloud Drafts · Auto-Delete · active sessions · Stories · global search · encrypted media playback |
-| **Signal** | `presage` + `libsignal` · sidecar | QR linking · history transfer · @mentions · receipts · GroupsV2 · polls · stickers · voice notes · Stories · disappearing and view-once messages · reconnect · SamUNC |
+| **Signal** | `presage` + `libsignal` · sidecar | QR linking · history transfer · @mentions · receipts · GroupsV2 · polls · stickers · voice notes · Stories · disappearing and view-once messages · reconnect |
 | **WhatsApp** | `wa-rs` · Multi-Device | Multi-Device QR · sync + `.txt`/`.zip` import · reactions · edit & revoke · forward · search · PTT voice · polls · disappearing 24h/7d/90d · pin / archive / mark unread · block · group management |
 | **Messenger** | Isolated WebView | `messenger.com` per isolated profile — full E2EE, messaging, media, polls; **zero IPC access** to the app |
 | **QQ Mail** | `qqmail-cli` | Two-pane native inbox inside Sam Messenger, folder/unread/subject filters, auth code stored in macOS Keychain |
 | **Quick Notes** | Rust + `SQLCipher` | Free-text titles, editing, instant search, copy and delete, encrypted locally |
-
-<a id="samunc"></a>
-### SamUNC for Signal
-
-1. Run a separate local AI service with an OpenAI-compatible endpoint at `http://127.0.0.1:18179/v1/chat/completions` and model ID `huihui-qwen3-8b-v2`. Use a trusted service because it receives conversation text and context.
-2. Select **Bật** in the Signal SamUNC bar. The bot can mark messages read and send replies or stickers from your account. On activation it checks up to 10 recent messages in the priority group or the first conversation, which may be a group. It then monitors direct chats and configured groups.
-3. Select **SamUNC** in a group to choose mentions, replies, automatic, priority or off. Regular groups can have their own reply style.
-
-**Chat commands** require a `samunc-control-group` file in the Signal profile containing the internal group ID (`group-` followed by 64 hex digits). The worker reads it on startup. Only standalone `on` and `off` messages from your own account in that group take effect. Group members can see these messages. The worker keeps listening while replies are off, provided the app is running and Signal is connected. Turning replies off cancels pending work. Sent messages stay sent. SamUNC defaults to off after restarting the app.
 
 <details>
 <summary><b>🧰 Sam-Tool — 117 utilities across 10 categories</b></summary>
@@ -190,8 +187,8 @@ Profiles and account data live outside the application bundle in `~/Library/Appl
 ## 📦 Installation
 
 
-1. Download [**Sam-Messenger_0.2.9_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg) for Apple Silicon (macOS 12+). The [release page](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.9) also lists the [SHA-256 file](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg.sha256).
-2. Quit Sam Messenger, open the DMG and drag **Sam Messenger.app** to **Applications**. Replace the existing copy when prompted. The upgrade uses the existing profiles, notes and SamUNC configuration.
+1. Download [**Sam-Messenger_0.2.10_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg) for Apple Silicon (macOS 12+). The [release page](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.10) also lists the [SHA-256 file](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg.sha256).
+2. Quit Sam Messenger, open the DMG and drag **Sam Messenger.app** to **Applications**. Replace the existing copy when prompted. The upgrade uses the existing profiles and notes.
 
 > [!NOTE]
 > The app uses ad hoc signing and has not been notarized by Apple.
@@ -222,7 +219,7 @@ npm audit
 npm run tauri build
 ```
 
-**482 checks passed** for v0.2.8, covering 60 backend tests, 58 Signal tests, 13 local SamUNC tests, 308 Zalo App tests, 38 Zalo Core tests and 5 Sam-Tool tests. The default commands above run a subset. Messaging tests used fixtures and simulated queues. Eight Zalo App tests requiring live accounts were skipped.
+**482 checks passed** for v0.2.8, covering 60 backend tests, 58 Signal tests, 308 Zalo App tests, 38 Zalo Core tests and 5 Sam-Tool tests. The default commands above run a subset. Messaging tests used fixtures and simulated queues. Eight Zalo App tests requiring live accounts were skipped.
 
 Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, and `APPLE_TEAM_ID` before running `npm run tauri build` — Tauri handles signing and notarization automatically.
 
@@ -248,7 +245,6 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 │   └── sam_tools.ts        # 117 utilities
 ├── signal-worker/          # Signal sidecar (sam-signal)
 │   ├── src/{main,groups,media,transfer,upload}.rs
-│   ├── src/{samunc,samunc_switch,group_ai,banter,vietnamese}.rs
 │   └── vendor/libsignal-service-rs/  # per-recipient 429 group cooldown patch
 └── src-tauri/              # Rust backend (Tauri v2)
     ├── build.rs            # builds sam-signal, bundles qqmail-cli
@@ -270,8 +266,9 @@ Have an Apple Developer ID certificate? Set `APPLE_SIGNING_IDENTITY`, `APPLE_ID`
 
 | Version | Highlights |
 | :--- | :--- |
+| **0.2.10** | Liquid Glass interface, Light/Dark toggle before **+** with saved preference, dock logo overlap fix, SamUNC removed from Signal, and a fix for deleting Signal messages on this device. |
 | **0.2.9** | Sam Messenger name and logo, industrial UI, bottom account tabs, and editable notes with custom titles. |
-| **0.2.8** | Signal upload progress and resume, optional SamUNC, Telegram file drops, voice note and Sam-Tool fixes, tighter IPC checks. |
+| **0.2.8** | Signal upload progress and resume, Telegram file drops, voice note and Sam-Tool fixes, tighter IPC checks. |
 | **0.2.7** | Group mentions across four platforms, WhatsApp history recovery, Telegram group links and media fixes. |
 | **0.2.6** | Signal uploads two files concurrently, reconnects automatically and releases the database after an unexpected app exit. Updated chat and Sam-Tool interfaces. |
 | **0.2.5** | Per-recipient **HTTP 429 cooldown** inside `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, honors `Retry-After` `PT600S`, skips cooling-down group members with zero `get_pre_key` spam or stalls) · stop blind 500ms retries on `RateLimitExceeded` |

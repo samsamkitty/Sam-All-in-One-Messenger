@@ -40,7 +40,7 @@ fn chat_bounds(win_w: f64, win_h: f64, note_open: bool) -> (LogicalPosition<f64>
     let top = if cfg!(target_os = "macos") { 34.0 } else { 0.0 };
     // Match the bottom navigation and notes rows in styles.css.
     let notes = if note_open { (win_h * 0.24).clamp(164.0, 208.0) } else { 0.0 };
-    let bottom = 56.0 + notes;
+    let bottom = 64.0 + notes;
     (
         LogicalPosition::new(0.0, top),
         LogicalSize::new(win_w.max(1.0), (win_h - top - bottom).max(1.0)),
@@ -576,6 +576,13 @@ fn main() {
             )?;
             let handle = app.handle().clone();
             win.on_window_event(move |event| {
+                #[cfg(target_os = "macos")]
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    if let Some(main) = handle.get_window("main") {
+                        api.prevent_close();
+                        let _ = main.hide();
+                    }
+                }
                 if let WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } = event {
                     relayout_webviews(&handle);
                 }
@@ -605,6 +612,14 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = &event {
+                if let Some(main) = app.get_window("main") {
+                    let _ = main.unminimize();
+                    let _ = main.show();
+                    let _ = main.set_focus();
+                }
+            }
             #[cfg(target_os = "macos")]
             if matches!(event, tauri::RunEvent::Ready) {
                 set_dock_icon();

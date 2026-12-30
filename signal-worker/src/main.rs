@@ -1,8 +1,3 @@
-mod group_ai;
-mod samunc;
-mod samunc_switch;
-mod banter;
-mod vietnamese;
 mod groups;
 mod media;
 mod transfer;
@@ -620,11 +615,6 @@ async fn control(m: &mut Client, me: ServiceId, t: &Thread, q: &Value) -> Result
             };
             apply_options(&mut d, detail);
             d.quote = quote(m,t,detail).await;
-            // A newer message can arrive while the sticker is downloading/uploading.
-            if q["samunc"].is_number() && let Some(target) = q["scanTs"].as_u64() {
-                ensure!(samunc::still_current(m.store(), t, target, (q["priority"]==true).then_some(me)).await?,
-                    "SamUNC: tin mới đến trong lúc tải sticker, bỏ lượt cũ");
-            }
             deliver_with_retry(m, t, d, ts).await?;
         }
         _ => bail!("Lệnh Signal không hợp lệ"),
@@ -1138,6 +1128,12 @@ impl Inbox {
         }
         Ok(Value::Array(list))
     }
+    async fn delete_local(&mut self, mut store: SqliteStore, thread: &Thread, ts: u64) -> Result<()> {
+        store.delete_message(thread, ts).await?;
+        self.summaries.remove(&key(thread));
+        Ok(())
+    }
+
     async fn history(&self, store: &SqliteStore, t: &Thread, before: u64) -> Result<Value> {
         let mut rows = vec![];
         let mut deletes: HashSet<u64> = HashSet::new();
@@ -1557,6 +1553,11 @@ impl Inbox {
                     password: group.invite_link_password,
                 };
                 return Ok(json!(link.to_url()));
+            }
+            "signalDeleteLocal" => {
+                let ts = detail["ts"].as_u64().filter(|&ts| ts > 0).context("Thiếu tin đích")?;
+                self.delete_local(m.store().clone(), &t.clone(), ts).await?;
+                return Ok(json!(true));
             }
             "clearHistory" => {
                 let mut store = m.store().clone();
@@ -2000,55 +2001,11 @@ async fn run() -> Result<()> {
     // Network commands run one at a time, in order, beside the receive loop.
     let (out_tx, mut out_rx) =
         tokio::sync::mpsc::unbounded_channel::<(Thread, Value, tokio::time::Instant)>();
-    let (local_call_tx,mut local_call_rx)=tokio::sync::mpsc::unbounded_channel();
-    let group_ai = group_ai::Shared::default();
-    group_ai.borrow_mut().pause(true);
-    vietnamese::init(&dir);
-    let auto_marker = dir.join("samunc-last-auto");
-    if let Some(ts) = std::fs::read_to_string(&auto_marker).ok().and_then(|v|v.trim().parse().ok()) {
-        samunc::mark_auto(ts);
-    }
-    let bot = samunc::Shared::default();
-    let control_switch=samunc_switch::Control::open(&dir);
     {
-        let control_switch=control_switch.clone();
-        let group_ai = group_ai.clone();
-        let bot = bot.clone();
         let mut m = client.clone();
         tokio::task::spawn_local(async move {
-            while let Some((t, mut q, queued)) = out_rx.recv().await {
-                if q["samunc"].is_number() || q["groupRevision"].is_number() {
-                    samunc::prepare_sticker(&m,&t,&mut q).await;
-                }
-                if let (Some(ts),Some(rev))=(q["scanTs"].as_u64(),q["samunc"].as_u64())
-                    && !samunc::still_current(m.store(),&t,ts,(q["priority"]==true).then_some(me)).await.unwrap_or(false) {
-                    if let Some(dm)=bot.borrow_mut().get(&t) {dm.skip(rev,"Hội thoại đã thay đổi · dừng lượt cũ");}
-                    continue;
-                }
-                if q["groupRevision"].is_number() {
-                    if !group_ai.borrow_mut().take(&t, &q, queued.elapsed()) { continue; }
-                    let ts=now();
-                    q["detail"]["ts"]=json!(ts);
-                    group_ai.borrow_mut().mark_generated(&t,me,ts);
-                }
-                if q["priority"]==true && q["samunc"].is_number() { q["detail"]["ts"]=json!(now()); }
-                let manual = q["op"]=="send" && q["samunc"].is_null() && q["groupRevision"].is_null();
+            while let Some((t, q, queued)) = out_rx.recv().await {
                 let op = q["op"].as_str().unwrap_or("");
-                if let Some(rev) = q["samunc"].as_u64() {
-                    let mut chats = bot.borrow_mut();
-                    let Some(dm) = chats.get(&t) else { continue };
-                    if q["text"].is_null() {
-                        dm.skip(rev, q["status"].as_str().unwrap_or_default());
-                        continue;
-                    }
-                    if !dm.take_send(&t, rev, queued.elapsed()) { continue; }
-                    if q["priority"]==true && let Some(ts)=q["detail"]["ts"].as_u64() {
-                        samunc::mark_auto(ts);
-                        if std::fs::write(&auto_marker,ts.to_string()).is_err() {
-                            diag!("samunc priority: cannot persist send timestamp");
-                        }
-                    }
-                }
                 // A typing hint stuck behind an upload is stale; drop it.
                 if op == "typing" && queued.elapsed() > Duration::from_secs(4) {
                     continue;
@@ -2063,12 +2020,6 @@ async fn run() -> Result<()> {
                     }
                 };
                 let res = upload::while_active(op_limit(op), &activity, job).await;
-                if q["groupRevision"].is_number() {
-                    group_ai.borrow().result(&t, matches!(&res, Ok(Ok(()))));
-                }
-                if q["samunc"].is_number() && let Some(dm) = bot.borrow_mut().get(&t) {
-                    dm.status(if matches!(&res, Ok(Ok(()))) && op=="signalSendSticker" { "Đã gửi sticker" } else if matches!(&res, Ok(Ok(()))) { "Đã trả lời" } else { "Chưa xác nhận gửi" });
-                }
                 if !matches!(op, "typing" | "receipt") {
                     match &res {
                         Ok(Err(e)) => diag!("{op} failed: {}", upload::diagnostic(e)),
@@ -2078,14 +2029,6 @@ async fn run() -> Result<()> {
                 }
                 match res {
                     Ok(Ok(())) => {
-                        if manual && let Some(ts)=q["detail"]["ts"].as_u64() {
-                            vietnamese::manual(ts);
-                        }
-                        if let Some(cmd)=control_switch.local(&t,&q){
-                            control_switch.apply(cmd,&bot,&group_ai);
-                        } else if let Some(ts) = group_ai.borrow().local_call(&t,&q) {
-                            let _ = local_call_tx.send((t.clone(),ts));
-                        }
                         reply(&q, Value::Null);
                         if !matches!(op, "typing" | "receipt") {
                             emit("changed", Value::Null);
@@ -2167,9 +2110,6 @@ async fn run() -> Result<()> {
     // Coalesce bursts during initial backlog sync (75ms, matching Signal Desktop's MessageReceiver batcher).
     let mut flush = tokio::time::interval(Duration::from_millis(75));
     flush.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let mut priority_tick = tokio::time::interval(Duration::from_secs(2));
-    priority_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let mut watched = None;
     let mut health = tokio::time::interval(Duration::from_secs(15));
     health.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let mut last_wall = SystemTime::now();
@@ -2182,18 +2122,6 @@ async fn run() -> Result<()> {
     let mut dirty = false;
     let mut synced = false;
     emit("ready", Value::Null);
-    let priority_file = dir.join("samunc-priority");
-    let saved_priority = std::fs::read_to_string(&priority_file).ok()
-        .filter(|id| id.strip_prefix("group-").is_some_and(|h| h.len()==64 && h.bytes().all(|v| v.is_ascii_hexdigit())));
-    bot.borrow_mut().select_priority(saved_priority);
-    // Consume a profile-scoped, one-launch request. Never resume automatically after exit.
-    let once = dir.join("samunc-all.once");
-    if let Ok(request) = std::fs::read_to_string(&once)
-        && std::fs::remove_file(&once).is_ok()
-        && !unlinked && request.trim().parse::<u64>().is_ok_and(|ts| now().abs_diff(ts) < 60_000)
-    {
-        control_switch.ui(true, &bot, &group_ai);
-    }
     if unlinked {
         emit("warning", json!(UNLINKED_WARN));
         emit("signalHistory", json!(UNLINKED_BAR));
@@ -2202,8 +2130,6 @@ async fn run() -> Result<()> {
     }
     loop {
         if std::mem::take(&mut reconnect_now) && !reconnecting && !unlinked {
-            bot.borrow_mut().cancel();
-            group_ai.borrow_mut().cancel_all();
             // Drop the dead socket, open a fresh one off the loop so commands keep flowing.
             stream = None;
             reconnecting = true;
@@ -2239,41 +2165,7 @@ async fn run() -> Result<()> {
                 }
             });
         }
-        if synced && !unlinked && !reconnecting && bot.borrow_mut().scan_due() {
-            let priority = bot.borrow().priority().map(str::to_owned);
-            let scan = if let Some(id) = priority {
-                diag!("samunc priority: scan");
-                async {
-                    inbox.list(client.store()).await?;
-                    let t = inbox.peers.get(&id).context("Missing priority group")?.clone();
-                    samunc::history_for(&inbox,client.store(),t,true).await
-                }.await
-            } else {samunc::first_chat(&mut inbox,client.store()).await};
-            match scan {
-                Ok(Some(scan)) => {
-                    let t = scan.thread.clone();
-                    let ts = scan.ts;
-                    if bot.borrow_mut().resume(scan,out_tx.clone()) {
-                        diag!("samunc dm: first chat queued");
-                        if inbox.read(&t).await.is_ok() {
-                            dirty = true;
-                            let _ = out_tx.send((t,json!({"op":"receipt","detail":{"ts":ts}}),tokio::time::Instant::now()));
-                        }
-                    }
-                }
-                Ok(None) => diag!("samunc dm: no pending first chat"),
-                Err(_) => samunc::scan_status("Không đọc được lịch sử chat"),
-            }
-        }
         tokio::select! {
-        Some((t,ts))=local_call_rx.recv()=>{
-            match client.store().message(&t,ts).await {
-                Ok(Some(c)) if c.metadata.sender==me || matches!(c.body,ContentBody::SynchronizeMessage(_))=>{
-                    group_ai.borrow_mut().incoming(&c,&inbox);
-                }
-                _=>diag!("SamUNC: local message not found after send"),
-            }
-        },
         Some(res)=stream_rx.recv()=>{
             reconnecting = false;
             match res {
@@ -2311,23 +2203,6 @@ async fn run() -> Result<()> {
         },
         _=flush.tick()=>{
             if std::mem::take(&mut dirty) {emit("changed",Value::Null);}
-            group_ai.borrow_mut().tick(&inbox,client.store(),&out_tx);
-        },
-        _=priority_tick.tick(), if synced && !unlinked && !reconnecting=>{
-            let id=bot.borrow().priority().map(str::to_owned);
-            if let Some(Thread::Group(g))=id.as_ref().and_then(|k|inbox.peers.get(k)).cloned() {
-                if let Ok(ts)=samunc::latest_incoming(&inbox,&g).await
-                    && watched.is_none_or(|(old,last)|old!=g || ts>last) {
-                    let t=Thread::Group(g);
-                    if let Ok(scan)=samunc::history_for(&inbox,client.store(),t.clone(),true).await {
-                        watched=Some((g,ts));
-                        if let Some(scan)=scan && bot.borrow_mut().resume(scan,out_tx.clone()) {
-                            diag!("samunc priority: recovered pending message");
-                            if inbox.read(&t).await.is_ok(){dirty=true;}
-                        }
-                    }
-                }
-            } else {watched=None;}
         },
         _=health.tick()=>{
             let wall = SystemTime::now();
@@ -2352,48 +2227,6 @@ async fn run() -> Result<()> {
         item=next_item(&mut stream)=>match item{
         Some(Received::Content(c))=>{
             last_activity = tokio::time::Instant::now();
-            if let Some(cmd)=control_switch.linked(&c,me) {
-                control_switch.apply(cmd,&bot,&group_ai);
-                if synced {emit("changed",Value::Null);} else {dirty=true;}
-                continue;
-            }
-            if synced {
-                group_ai.borrow_mut().incoming(&c, &inbox);
-            }
-            let priority = bot.borrow().priority_event(&c,me).filter(|_|synced);
-            let reply = if let Some(t) = priority {
-                match samunc::history_for(&inbox,client.store(),t.clone(),true).await {
-                    Ok(Some(scan)) if scan.ts == row_time(&c) => {
-                        if bot.borrow_mut().resume(scan,out_tx.clone()) {
-                            diag!("samunc priority: new message queued");
-                            if inbox.read(&t).await.is_ok() {dirty=true;}
-                        }
-                    }
-                    Err(_) => samunc::scan_status("Không đọc được lịch sử nhóm ưu tiên"),
-                    _ => ()
-                }
-                false
-            } else if synced && bot.borrow().live_dm(&c,me) {
-                match samunc::chat_history(&inbox,client.store(),Thread::Contact(c.metadata.sender)).await {
-                    Ok(Some(scan)) if scan.ts == row_time(&c) => bot.borrow_mut().resume(scan,out_tx.clone()),
-                    Err(_) => bot.borrow_mut().incoming(&c,me,out_tx.clone()),
-                    _ => false,
-                }
-            } else if synced && bot.borrow().standalone_sticker(&c,me) {
-                match samunc::chat_history(&inbox,client.store(),Thread::Contact(c.metadata.sender)).await {
-                    Ok(Some(scan)) if scan.ts == row_time(&c) => bot.borrow_mut().resume(scan,out_tx.clone()),
-                    Err(_) => {samunc::scan_status("Không đọc được lịch sử chat");false}
-                    _ => false,
-                }
-            } else {
-                synced && bot.borrow_mut().incoming(&c, me, out_tx.clone())
-            };
-            if reply {
-                let t = Thread::Contact(c.metadata.sender);
-                if inbox.read(&t).await.is_ok() {
-                    let _ = out_tx.send((t,json!({"op":"receipt","detail":{"ts":row_time(&c)}}),tokio::time::Instant::now()));
-                }
-            }
             match &c.body {
                 // Typing and delivery receipts change nothing in the list or history.
                 ContentBody::TypingMessage(tm)=>if tm.group_id.is_none() {
@@ -2431,7 +2264,6 @@ async fn run() -> Result<()> {
         Some(Received::QueueEmpty)=>{
             last_activity = tokio::time::Instant::now();
             synced = true;
-            bot.borrow_mut().synced();
             dirty = false;
             emit("changed", Value::Null);
         },
@@ -2468,53 +2300,6 @@ async fn run() -> Result<()> {
         };
         let thread=inbox.peers.get(q["id"].as_str().unwrap_or("")).cloned();
         let op=q["op"].as_str().unwrap_or("");
-        if op=="samuncSet" && q["input"].is_object() {
-            let Some(Thread::Group(g))=thread else { fail(&q,"Không tìm thấy nhóm Signal."); continue; };
-            if unlinked && q["input"]["mode"]!="off" { fail(&q,"Signal chưa liên kết."); continue; }
-            let id=key(&Thread::Group(g));
-            if q["input"]["mode"]=="priority" {
-                if std::fs::write(&priority_file,&id).is_err(){fail(&q,"Không lưu được nhóm ưu tiên.");continue;}
-                let _=group_ai.borrow_mut().set(g,&json!({"mode":"off"}));
-                bot.borrow_mut().select_priority(Some(id));
-                reply(&q,Value::Null);
-                continue;
-            }
-            if std::fs::read_to_string(&priority_file).ok().as_deref()==Some(&id) {
-                if std::fs::remove_file(&priority_file).is_err(){fail(&q,"Không bỏ được ưu tiên.");continue;}
-                bot.borrow_mut().select_priority(None);
-            }
-            match group_ai.borrow_mut().set(g,&q["input"]) {
-                Ok(())=>reply(&q,Value::Null),
-                Err(e)=>fail(&q,&e.to_string()),
-            }
-            continue;
-        }
-        if let Some(Thread::Group(g))=&thread {
-            if op=="signalGroupLeave" {
-                if std::fs::read_to_string(&priority_file).ok().as_deref()==Some(&key(&Thread::Group(*g))) {
-                    let _=std::fs::remove_file(&priority_file);
-                    bot.borrow_mut().select_priority(None);
-                }
-                let _=group_ai.borrow_mut().set(*g,&json!({"mode":"off"}));
-            } else if op=="send" || (op=="typing" && typing_started(&q)) {
-                group_ai.borrow_mut().manual(g,me);
-            } else if matches!(op,"file"|"signalSendSticker"|"signalVoice"|"signalPollCreate") {
-                group_ai.borrow_mut().cancel(g);
-            }
-        }
-        if op=="samuncSet" {
-            let on = q["input"] == "all";
-            if !on && q["input"] != false { fail(&q,"Chọn chế độ tất cả chat riêng."); continue; }
-            if on && unlinked { fail(&q,"Signal chưa liên kết."); continue; }
-            control_switch.ui(on,&bot,&group_ai);
-            reply(&q,Value::Null);
-            continue;
-        }
-        if (matches!(op,"send"|"file"|"signalSendSticker"|"signalVoice") || (op=="typing" && typing_started(&q)))
-            && let Some(t) = &thread && let Some(dm) = bot.borrow_mut().get(t) {
-            dm.cancel();
-            dm.status("Anh đang trả lời");
-        }
         if op=="read" {
             // Mark read locally now; the receipt goes out on the queue.
             match thread {
@@ -2529,8 +2314,6 @@ async fn run() -> Result<()> {
         if QUEUED.contains(&op) {
             match thread {
                 Some(t) => {
-                    let mut q = q;
-                    control_switch.before_queue(&t, &mut q, &bot, &group_ai);
                     let _ = out_tx.send((t, q, tokio::time::Instant::now()));
                 }
                 None => fail(&q, "Hội thoại chưa sẵn sàng. Mở lại hội thoại rồi thử lại."),
@@ -2801,58 +2584,6 @@ mod tests {
             },
         )
     }
-    #[tokio::test]
-    async fn samunc_routing_and_cancel() {
-        tokio::task::LocalSet::new().run_until(async {
-            let mut bot = samunc::Bot::default();
-            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-            let msg = |ts| {
-                let mut c = sample(ts);
-                let ContentBody::DataMessage(d) = &mut c.body else { unreachable!() };
-                d.body = Some("Chào bạn".into());
-                c
-            };
-            assert!(!bot.incoming(&msg(now()),tx.clone()));
-            bot.set(Some(contact(2)));
-            assert!(!bot.incoming(&msg(now()),tx.clone()));
-            bot.set(Some(contact(1)));
-            assert!(!bot.incoming(&msg(now()-120_000),tx.clone()));
-            let mut group = msg(now());
-            if let ContentBody::DataMessage(d) = &mut group.body {
-                d.group_v2 = Some(Default::default());
-            }
-            assert!(!bot.incoming(&group,tx.clone()));
-            let c = msg(now());
-            assert!(bot.incoming(&c,tx.clone()));
-            assert!(!bot.incoming(&c,tx.clone()));
-            bot.set(None);
-            tokio::task::yield_now().await;
-            assert!(rx.try_recv().is_err());
-        }).await;
-    }
-
-    #[tokio::test]
-    #[ignore = "uses local SamUNC with a simulated queue only"]
-    async fn samunc_receive_to_queue() {
-        tokio::task::LocalSet::new().run_until(async {
-            let mut bot = samunc::Bot::default();
-            bot.set(Some(contact(1)));
-            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-            let mut c = sample(now());
-            if let ContentBody::DataMessage(d) = &mut c.body {
-                d.body = Some("Chào bạn, đang online không?".into());
-            }
-            assert!(bot.incoming(&c,tx));
-            let (peer,q,_) = tokio::time::timeout(Duration::from_secs(42),rx.recv()).await.unwrap().unwrap();
-            assert_eq!(peer,Thread::Contact(contact(1)));
-            assert!(q["text"].is_string(),"{q}");
-            println!("SamUNC simulated queue: {}",q["text"]);
-            let revision = q["samunc"].as_u64().unwrap();
-            assert!(bot.take_send(&peer,revision,Duration::ZERO));
-            assert!(!bot.take_send(&peer,revision,Duration::ZERO));
-        }).await;
-    }
-
     fn revision(ts: u64, target: u64, body: &str) -> Content {
         let mut event = sample(ts);
         event.body = ContentBody::EditMessage(EditMessage {
@@ -3048,6 +2779,37 @@ mod tests {
         d.is_view_once = Some(true);
         assert!(media::fields(&c).is_null());
     }
+    #[tokio::test]
+    async fn delete_local_only_removes_target_from_its_thread() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let (store, db) = database(&dir.path().join("signal.db"), "sample").await?;
+        let mut inbox = Inbox {
+            db,
+            peers: HashMap::new(),
+            names: HashMap::new(),
+            summaries: HashMap::new(),
+            last_directory_sync: None,
+            me: contact(2),
+        };
+        let thread = Thread::Contact(contact(1));
+        let other = Thread::Contact(contact(3));
+        store.save_message(&thread, sample(10)).await?;
+        store.save_message(&thread, sample(20)).await?;
+        store.save_message(&other, sample(10)).await?;
+
+        inbox.delete_local(store.clone(), &thread, 10).await?;
+        inbox.delete_local(store.clone(), &thread, 10).await?;
+
+        assert!(store.message(&thread, 10).await?.is_none());
+        assert!(store.message(&other, 10).await?.is_some());
+        let rows = inbox.history(&store, &thread, 100).await?;
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert_eq!(rows[0]["ts"], 20);
+        inbox.db.close().await;
+        store.close().await?;
+        Ok(())
+    }
+
     #[tokio::test]
     async fn skipped_events_do_not_hide_old_messages() -> Result<()> {
         let path = std::env::temp_dir().join(format!(

@@ -1,12 +1,12 @@
 /* Unified native messenger workspace — Zalo, Telegram, Signal, WhatsApp */
 .zalo {
-  --z-bg: var(--bg-deep);
+  --z-bg: var(--bg-card);
   --z-panel: var(--bg-panel);
-  --z-chat: var(--bg-page);
+  --z-chat: var(--bg-panel);
   --z-surface: var(--bg-card);
   --z-surface2: var(--bg-raised);
   --z-line: var(--line);
-  --z-softline: rgba(238, 240, 244, 0.06);
+  --z-softline: color-mix(in srgb, var(--line) 65%, transparent);
   --z-text: var(--text-1);
   --z-text2: var(--text-2);
   --z-mut: var(--text-2);
@@ -14,19 +14,19 @@
   --z-acc: var(--accent-ink);
   --z-acc-soft: var(--accent-soft);
   --z-acc-line: var(--accent-line);
-  --z-ink: #ffffff;
-  --z-mine: #173b64;
-  --z-mine-line: rgba(122, 167, 255, 0.22);
-  --z-badge: #87beff;
-  --wa-hover: var(--bg-card);
+  --z-ink: var(--accent-contrast);
+  --z-mine: var(--accent);
+  --z-mine-line: var(--accent-line);
+  --z-badge: var(--accent);
+  --wa-hover: var(--bg-raised);
   --wa-selected: var(--selected);
-  --wa-input: var(--bg-deep);
+  --wa-input: var(--bg-card);
 
-  color-scheme: dark;
+  color-scheme: inherit;
   position: absolute;
   inset: 0;
   z-index: 8;
-  background: var(--z-chat);
+  background: transparent;
   color: var(--z-text);
   font-family: var(--font-sans);
   text-align: left;
@@ -97,13 +97,13 @@
   padding: 0 16px;
   border-radius: 5px;
   background: var(--text-1);
-  color: var(--bg-deep);
+  color: var(--accent-contrast);
   font-size: 13px;
   font-weight: 500;
   transition: background-color 140ms var(--ease);
 }
 .zalo .z-login button:hover {
-  background: #ffffff;
+  background: var(--accent-hover);
 }
 .z-password {
   display: flex;
@@ -228,7 +228,7 @@
   font-size: 13px;
   flex: none;
   transition: border-color 140ms var(--ease);
-  box-shadow: inset 0 1px 3px #0003;
+  box-shadow: inset 0 1px 2px var(--line);
 }
 .z-search:focus-within {
   border-color: var(--indicator);
@@ -498,7 +498,7 @@
   padding: 0 5px;
   border-radius: 4px;
   background: var(--z-badge);
-  color: #071729;
+  color: var(--accent-contrast);
   font-size: 11px;
   font-weight: 700;
   display: grid;
@@ -602,7 +602,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: var(--z-chat) radial-gradient(circle, #ffffff10 1px, transparent 1.2px) 0 0 / 20px 20px;
+  background: var(--z-chat) radial-gradient(circle, color-mix(in srgb, var(--text-1) 7%, transparent) 1px, transparent 1.2px) 0 0 / 20px 20px;
   contain: layout style;
   will-change: scroll-position;
 }
@@ -677,13 +677,13 @@
   align-self: flex-end;
   background: var(--z-mine);
   border-color: var(--z-mine-line);
-  color: #eef2fa;
-  --z-acc: #b6d0ff;
-  --z-acc-soft: rgba(255, 255, 255, 0.12);
-  --z-acc-line: rgba(255, 255, 255, 0.28);
+  color: var(--accent-contrast);
+  --z-acc: var(--accent-contrast);
+  --z-acc-soft: color-mix(in srgb, var(--accent-contrast) 12%, transparent);
+  --z-acc-line: color-mix(in srgb, var(--accent-contrast) 26%, transparent);
 }
 .z-bubble.mine > small {
-  color: #b6cee9;
+  color: color-mix(in srgb, var(--accent-contrast) 74%, transparent);
 }
 .z-log > .z-bubble:not(.mine):not(.z-bubble:not(.mine) + .z-bubble) {
   border-top-left-radius: 4px;
@@ -700,7 +700,7 @@
   text-underline-offset: 2px;
 }
 .z-bubble.mine :is(p a, .z-shared-link, .tg-pinned-badge) {
-  color: #b6d0ff;
+  color: var(--accent-contrast);
 }
 .z-bubble p a .link-target {
   display: inline;
@@ -859,7 +859,7 @@
   display: grid;
   place-items: center;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--accent-contrast);
   transition:
     background-color 140ms var(--ease),
     transform 120ms var(--ease);
@@ -1161,14 +1161,14 @@
   flex: none;
   height: 28px;
   padding: 0 10px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bg-card);
   border: 1px solid var(--z-line);
   border-radius: 6px;
   font-size: 12px;
 }
 .z-document button:hover,
 .signal-preview button:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--bg-raised);
 }
 .z-document.z-save-media {
   justify-content: flex-end;
@@ -1186,7 +1186,7 @@
 
 .signal-preview {
   margin: 8px 0 4px;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--bg-card);
   border-left: 2px solid var(--z-acc);
   border-radius: 6px;
   overflow: hidden;
@@ -1233,7 +1233,7 @@
   border-inline-start: 2px solid var(--z-acc);
   padding: 6px 10px;
   margin-top: 4px;
-  background: rgba(0, 0, 0, 0.16);
+  background: var(--bg-card);
   border-radius: 6px;
 }
 
@@ -1249,7 +1249,7 @@
   border: 1px solid var(--line-strong);
   border-radius: 5px;
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
-  color-scheme: dark;
+  color-scheme: inherit;
 }
 .tg-dialog::backdrop {
   background: rgba(8, 9, 12, 0.64);
@@ -1302,14 +1302,14 @@
   flex: none;
   text-align: center;
   background: var(--text-1);
-  color: var(--bg-deep);
+  color: var(--accent-contrast);
   border-color: transparent;
   font-weight: 500;
 }
 .zalo .tg-dialog .tg-confirm-join { margin-right: 8px; }
 .zalo .tg-dialog .tg-confirm-join:hover:not(:disabled),
 .zalo .tg-dialog form button:hover:not(:disabled) {
-  background: #ffffff;
+  background: var(--accent-hover);
 }
 .zalo .tg-dialog > button {
   margin-top: 12px;
@@ -1409,7 +1409,7 @@
   place-items: center;
   border: 1px dashed var(--line-strong);
   border-radius: 5px;
-  background: rgba(14, 15, 18, 0.9);
+  background: var(--bg-raised);
   color: var(--z-text);
   font-size: 14px;
   font-weight: 500;
@@ -1532,7 +1532,7 @@
   border-radius: 6px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-card);
   border: 1px solid var(--z-softline);
 }
 .zalo .tg-reactions button[aria-pressed="true"] {
@@ -1717,7 +1717,7 @@
   gap: 12px;
   padding: 8px 10px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-card);
   overflow: hidden;
   text-align: left;
   font-variant-numeric: tabular-nums;
@@ -1727,7 +1727,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: var(--pct, 0%);
-  background: rgba(122, 167, 255, 0.2);
+  background: var(--accent-soft);
   pointer-events: none;
 }
 .zalo .sig-poll-opt > * {
@@ -1758,7 +1758,7 @@
   display: grid;
   place-items: center;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-card);
   font-size: 24px;
 }
 .zalo .sig-sticker-btn:hover {
@@ -1937,7 +1937,9 @@
   }
 }
 
-.zalo:has(.zt-expanded) {
+.chat-shell:has(.zt-expanded) {
+  display: block;
+  height: 100%;
   container-type: inline-size;
   container-name: chat-shell;
 }
@@ -2038,56 +2040,6 @@
 .zalo .sig-mention-tag:hover { text-decoration: underline; }
 .zalo .sig-mentions small { margin-left: auto; opacity: .75; }
 
-.signal .samunc-toggle,
-.signal .samunc-status button {
-  flex: none;
-  padding: 6px 10px;
-  border: 1px solid var(--z-line);
-  border-radius: 5px;
-  color: var(--z-text);
-  background: var(--z-panel);
-  font-size: 12px;
-  cursor: pointer;
-}
-.signal .samunc-toggle[aria-pressed="true"],
-.signal .samunc-status.enabled:not([hidden]) {
-  color: #bbe2ff;
-  background: #16344e;
-  box-shadow: inset 3px 0 var(--indicator);
-}
-.signal .samunc-status:not([hidden]) {
-  border-bottom: 1px solid var(--z-line);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-.signal .samunc-status span {
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-
-.signal .samunc-group:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 14px;
-  background: var(--z-panel);
-  border-bottom: 1px solid var(--z-line);
-  font-size: 12px;
-  color: var(--z-text);
-}
-.signal .samunc-group button {
-  border-radius: 5px;
-  background: #2762c9;
-  color: white;
-  padding: 4px 12px;
-  cursor: pointer;
-}
-
 /* Service and profile stay visible when the conversation list scrolls. */
 .z-layout > aside {
   container: sidebar / inline-size;
@@ -2130,8 +2082,8 @@
   display: none;
 }
 .z-acts .z-exit:hover {
-  color: #ff9793;
-  background: #432a2a;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 .z-shortcuts button {
   box-shadow: var(--inset-line);
@@ -2167,7 +2119,7 @@
   padding: 12px;
   text-align: center;
   z-index: 1;
-  background: radial-gradient(ellipse at center, #157ae315, transparent 60%);
+  background: radial-gradient(ellipse at center, var(--accent-soft), transparent 60%);
 }
 .z-idle svg {
   width: min(180px, 70%);
@@ -2196,7 +2148,7 @@
 }
 .z-idle .z-start-chat {
   background: var(--accent);
-  color: white;
+  color: var(--accent-contrast);
   border-color: var(--accent-hover);
 }
 .z-idle button:hover { filter: brightness(1.18); }

@@ -1,31 +1,39 @@
-:root {
-  color-scheme: dark;
-  /* Graphite surfaces, steel dividers and blue selection marks */
-  --bg-deep: #101317;
-  --bg-page: #13171c;
-  --bg-panel: #1b2026;
-  --bg-card: #232930;
-  --bg-raised: #303842;
+:root,
+:root[data-theme="light"] {
+  --dock: #ffffffc9;
+  color-scheme: light;
+  --app-bg:
+    radial-gradient(circle at top right, #ffcbaf 0%, transparent 57%),
+    linear-gradient(140deg, #92afff 0%, #ecdfff 35%, #93cfff 63%, #f8b9da 100%);
+  /* Liquid Glass surfaces, ice borders and blue selection marks */
+  --bg-deep: transparent;
+  --bg-page: transparent;
+  --bg-panel: #ffffff85;
+  --bg-card: #ffffff85;
+  --bg-raised: #ffffffcc;
 
-  --line: #323a43;
-  --line-strong: #475361;
+  --line: #ffffffaa;
+  --line-strong: #ffffffd9;
 
-  --text-1: #f3f6fa;
-  --text-2: #bbc5d0;
-  --text-3: #97a4b2;
+  --text-1: #122342;
+  --text-2: #364969;
+  --text-3: #364969;
 
-  --accent: #1265ce;
-  --accent-hover: #1973df;
-  --accent-ink: #72b2ff;
-  --accent-soft: rgba(76, 130, 247, 0.13);
-  --accent-line: rgba(122, 167, 255, 0.28);
+  --accent: #144eb5;
+  --accent-hover: #1d5bc9;
+  --accent-ink: #144eb5;
+  --accent-soft: rgba(20, 78, 181, 0.12);
+  --accent-line: rgba(20, 78, 181, 0.28);
+  --accent-contrast: #ffffff;
 
-  --indicator: #3996ff;
-  --selected: #193654;
-  --inset-line: inset 0 1px 0 rgb(255 255 255 / 5%);
-  --ok: #4cc38a;
-  --warn: #e5a93b;
-  --danger: #e5484d;
+  --indicator: #144eb5;
+  --selected: #e1eaff;
+  --inset-line: inset 0 1px 2px var(--line);
+  --card-shadow: inset 0 1px 2px var(--line), 0 5px 12px #45377812;
+  --panel-blur: blur(22px);
+  --ok: #1f7a4d;
+  --warn: #8a5a00;
+  --danger: #b4232a;
   --danger-fill: #b42b32;
   --danger-hover: #c8353d;
 
@@ -50,6 +58,44 @@
   --muted: var(--text-3);
 }
 
+:root[data-theme="dark"] {
+  --dock: #10182eee;
+  color-scheme: dark;
+  --app-bg:
+    radial-gradient(circle at top right, #553856 0%, transparent 57%),
+    linear-gradient(140deg, #142342 0%, #302650 35%, #153957 63%, #422741 100%);
+  --bg-deep: transparent;
+  --bg-page: transparent;
+  --bg-panel: #101a30b8;
+  --bg-card: #101a30b8;
+  --bg-raised: #263552dd;
+
+  --line: #ffffff30;
+  --line-strong: #ffffff55;
+
+  --text-1: #f4f7ff;
+  --text-2: #c2cee6;
+  --text-3: #c2cee6;
+
+  --accent: #90bcff;
+  --accent-hover: #b3d2ff;
+  --accent-ink: #90bcff;
+  --accent-soft: rgba(144, 188, 255, 0.14);
+  --accent-line: rgba(144, 188, 255, 0.34);
+  --accent-contrast: #122342;
+
+  --indicator: #90bcff;
+  --selected: #243e65;
+  --inset-line: inset 0 1px 2px var(--line);
+  --card-shadow: inset 0 1px 2px var(--line), 0 5px 12px #45377812;
+  --panel-blur: blur(22px);
+  --ok: #4cc38a;
+  --warn: #e5a93b;
+  --danger: #ff8a8e;
+  --danger-fill: #b42b32;
+  --danger-hover: #c8353d;
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -61,7 +107,7 @@ body,
 #app {
   width: 100%;
   height: 100%;
-  background: var(--bg-deep);
+  background: var(--app-bg);
   color: var(--text-1);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -88,11 +134,11 @@ textarea {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(238, 240, 244, 0.14);
+  background: color-mix(in srgb, var(--text-1) 18%, transparent);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(238, 240, 244, 0.24);
+  background: color-mix(in srgb, var(--text-1) 30%, transparent);
 }
 
 kbd {
@@ -117,7 +163,7 @@ kbd {
 #app {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto 56px;
+  grid-template-rows: minmax(0, 1fr) auto 64px;
   position: relative;
   z-index: 1;
 }
@@ -251,7 +297,7 @@ kbd {
   font-weight: 500;
   line-height: 14px;
   color: var(--text-2);
-  background: var(--bg-deep);
+  background: var(--bg-card);
   border: 1px solid var(--line-strong);
   padding: 0 4px;
   border-radius: 4px;
@@ -481,7 +527,7 @@ kbd {
   width: 280px;
   height: 36px;
   padding: 0 12px;
-  background: var(--bg-deep);
+  background: var(--bg-card);
   border: 1px solid var(--line);
   border-radius: 5px;
   transition: border-color 140ms var(--ease);
@@ -559,7 +605,7 @@ kbd {
     color 140ms var(--ease);
 }
 .st-cat-pill:hover {
-  background: var(--bg-card);
+  background: var(--bg-raised);
   color: var(--text-1);
 }
 .st-cat-pill.active {
@@ -600,7 +646,7 @@ kbd {
   box-shadow: var(--inset-line);
 }
 .st-card:hover {
-  background: var(--bg-card);
+  background: var(--bg-raised);
   border-color: var(--accent-ink);
 }
 .st-card-top {
@@ -633,7 +679,7 @@ kbd {
     color 140ms var(--ease);
 }
 .st-fav-btn:hover {
-  background: var(--bg-deep);
+  background: var(--bg-raised);
   color: var(--text-1);
 }
 .st-fav-btn.active {
@@ -736,7 +782,7 @@ kbd {
 .st-ws-body textarea,
 .st-ws-body input,
 .st-ws-body select {
-  background: var(--bg-deep);
+  background: var(--bg-card);
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 8px 12px;
@@ -758,7 +804,7 @@ kbd {
 .composer-actions button,
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-contrast);
   border: 1px solid transparent;
   border-radius: 5px;
   height: 36px;
@@ -803,7 +849,7 @@ kbd {
 }
 
 .st-output-box {
-  background: var(--bg-deep);
+  background: var(--bg-card);
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 12px;
@@ -873,7 +919,7 @@ kbd {
 textarea,
 input,
 select {
-  background: var(--bg-deep);
+  background: var(--bg-card);
   color: var(--text-1);
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -969,7 +1015,7 @@ select:focus {
 }
 .note-actions button {
   cursor: pointer;
-  background: var(--bg-raised);
+  background: var(--bg-card);
   border: 1px solid var(--line);
   color: var(--text-2);
   font-size: 11px;
@@ -982,7 +1028,7 @@ select:focus {
     color 140ms var(--ease);
 }
 .note-actions button:hover {
-  background: var(--bg-deep);
+  background: var(--bg-raised);
   color: var(--text-1);
 }
 .note-actions button:last-child {
@@ -1141,7 +1187,7 @@ select:focus {
 }
 .qq-box select,
 .qq-filter input[type="search"] {
-  background: var(--bg-deep);
+  background: var(--bg-card);
   color: var(--text-1);
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -1263,4 +1309,202 @@ textarea:focus-visible {
 .st-brand h1, .col-header > span:first-child {
   border-left: 3px solid var(--indicator);
   padding-left: 9px;
+}
+
+/* Liquid Glass 02 */
+html .zalo {
+  --z-chat: var(--bg-panel);
+  --z-ink: var(--accent-contrast);
+  --z-mine: var(--accent);
+  --z-mine-line: var(--accent-line);
+  --z-badge: var(--accent);
+}
+
+/* Chat column: inset 10, right corners 13; header shares chat tone */
+html .z-layout article { margin-right: 10px; border-radius: 13px; }
+html .z-layout .z-chead { border-radius: 13px 13px 0 0; }
+html .z-layout footer { border-radius: 0 0 13px 13px; }
+
+/* Left list: dark rows, mint-tinted selected, 36px circular avatars */
+html .zalo .z-layout .z-list > button { grid-template-columns: 36px minmax(0, 1fr) auto; }
+html .z-list .z-ava { width: 36px; height: 36px; }
+html .zalo .z-layout .z-list > button.selected,
+html .zalo-pc .z-list > button.selected,
+html .signal .z-list > button.selected,
+html .telegram .z-list > button.selected {
+  border-radius: 10px;
+}
+
+/* Bubbles: glass incoming, accent outgoing with palette-matched ink incl. meta/links/quotes */
+html .z-bubble { border-radius: 9px; background: var(--bg-panel); }
+html .z-bubble.mine {
+  color: var(--accent-contrast);
+  --z-acc: var(--accent-contrast);
+  --z-acc-soft: color-mix(in srgb, var(--accent-contrast) 12%, transparent);
+  --z-acc-line: color-mix(in srgb, var(--accent-contrast) 26%, transparent);
+  --z-text2: color-mix(in srgb, var(--accent-contrast) 82%, transparent);
+  --z-mut: color-mix(in srgb, var(--accent-contrast) 82%, transparent);
+  --z-faint: color-mix(in srgb, var(--accent-contrast) 70%, transparent);
+}
+html .z-bubble.mine > b { color: var(--accent-contrast); }
+html .z-bubble.mine > small { color: color-mix(in srgb, var(--accent-contrast) 74%, transparent); }
+html .z-bubble.mine :is(p a, .z-shared-link, .tg-pinned-badge) { color: var(--accent-contrast); }
+
+/* Composer: outlined pill radius 24, circular accent send */
+html .zalo .z-row { border-radius: 24px; }
+html .zalo .z-send {
+  height: 42px; border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* Unread badge ink on accent */
+html .zalo .z-edge em { color: var(--accent-contrast); }
+
+/* Bottom app dock: centered horizontal icon-30-beside-label, scrolls when narrow */
+
+html .rail-btn {
+  flex-direction: row;
+  width: auto;
+  padding: 4px 10px;
+  gap: 8px;
+  border-radius: 10px;
+}
+html .rail-list .rail-btn > :is(img, svg) { width: 30px; height: 30px; }
+
+/* Ink on accents in toolbar/notes/tools/mail */
+html .rail-btn .dot { color: var(--accent-contrast); }
+html .st-btn-run,
+html .composer-actions button,
+html .btn-primary { color: var(--accent-contrast); }
+
+html .z-layout, html .z-layout article { background: transparent; }
+html .z-layout aside { background: var(--bg-panel); border-right: none; }
+html .z-layout .z-log { background: var(--z-chat); }
+html .z-layout :is(.z-av, .z-ava, .message-portrait),
+html .z-layout :is(.z-av, .z-ava, .message-portrait) img { border-radius: 50%; }
+html .zalo .z-row .z-send:hover { background: var(--accent-hover); }
+html .rail-btn > span:not(.dot, .sub-idx) { font-size: 12px; }
+html .rail-list .rail-btn:not(:hover, .active) { background: transparent; }
+html .z-idle .z-start-chat { color: var(--accent-contrast); }
+html .z-layout .z-list { padding-inline: 8px; }
+html .zalo .z-layout .z-list > button {
+  border-radius: 10px;
+  border-color: transparent;
+  box-shadow: none;
+}
+html .rail-list .rail-btn { max-width: 172px; border-color: transparent; }
+html .rail-list .rail-btn.active::before { display: none; }
+html .rail-list .rail-btn.active { background: var(--selected); }
+
+/* Account, running apps, utilities */
+html .bottom-nav { display: grid; grid-template-columns: var(--dock-edge, 282px) minmax(0, 1fr) max-content; align-items: center; gap: 0; padding: 0; width: 100%; height: 64px; overflow: hidden; background: var(--dock); border-top: 1px solid var(--line); }
+.dock-brand { display: flex; align-items: center; gap: 6px; width: var(--dock-edge, 282px); height: 64px; padding: 0 12px; box-sizing: border-box; overflow: hidden; border-right:1px solid var(--line); }
+.dock-brand img { width: 32px; height: 32px; flex: 0 0 auto; }
+.dock-brand b { font-size: 14px; font-weight: 700; color: var(--text-1); white-space: nowrap; }
+html .rail-list { justify-content: flex-start; padding-inline: 10px; }
+.rail-slot > .rail-btn:hover { background: var(--bg-raised); }
+.rail-slot > .rail-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+html .rail-list .rail-btn.active { color: var(--accent-ink); background: var(--selected); }
+.rail-actions { display: flex; align-items: center; gap: 4px; padding: 0 8px; }
+.zalo > header.dock-account { position: fixed; bottom: 0; left: 0; width: var(--dock-edge, 282px); height: 64px; z-index: 8; display: none; align-items: center; background: var(--dock); border-top: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,.12); box-sizing: border-box; gap:6px; padding:0 10px; border-right:1px solid var(--line); }
+.zalo:has(.z-layout:not([hidden])) > header.dock-account { display: flex; }
+#app:has(.zalo:not([hidden]) > header.dock-account):has(.zalo:not([hidden]) .z-layout:not([hidden])) .dock-brand { visibility: hidden; pointer-events: none; }
+html .dock-account .z-account { gap:6px; flex:1 1 auto; min-width:0; }
+html .dock-account .z-account img { width: 32px; height: 32px; flex: 0 0 auto; }
+html .dock-account .z-account-label { display: flex; flex-direction: column-reverse; gap: 0; min-width: 0; overflow: hidden; }
+html .dock-account .z-account-label h1 { margin: 0; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html .dock-account .z-account-label span { display: block; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family:var(--font-sans); }
+html .dock-account .z-acts { gap:3px; padding:0; }
+html .dock-account .z-acts button { display: flex; align-items: center; justify-content: center; height: 32px; padding: 0; gap: 4px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--text-2); cursor: pointer; }
+html .dock-account .z-acts button:hover { background: var(--bg-raised); }
+.dock-account .z-new { width: 32px; height: 32px; padding: 0; display:grid; place-items:center; color:var(--text-2); border-radius:8px; }
+.dock-account .z-new .z-shortcut-label { display: none; }
+.dock-account .z-new svg { width: 16px; height: 16px; }
+.telegram .dock-account details.tg-sidebar-menu { position: relative; }
+.telegram .dock-account details.tg-sidebar-menu summary { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 10px; cursor: pointer; list-style: none; }
+.telegram .dock-account details.tg-sidebar-menu summary::-webkit-details-marker { display: none; }
+.telegram .dock-account details.tg-sidebar-menu summary:hover { background: var(--bg-raised); }
+.telegram .dock-account details.tg-sidebar-menu .tg-list-actions { position: absolute; bottom: calc(100% + 4px); top: auto; right: 0; width: 238px; background: var(--bg-card); border: 1px solid var(--line); border-radius: 10px; box-sizing: border-box; overflow: hidden; z-index: 9; }
+html .z-layout aside { padding-top: 12px; }
+html .whatsapp .dock-account .wa-sync-chat { min-width: 92px; width: 92px; font-size: 12px; }
+html .dock-account .z-new:hover { background: var(--bg-raised); }
+html .dock-account .z-acts button svg { flex: none; }
+.chat-shell { display: contents; }
+@media (max-width: 1080px) {
+  html .bottom-nav .rail-btn { gap: 5px; padding-inline: 6px; }
+  html .rail-list .rail-btn > :is(img, svg) { width: 25px; height: 25px; }
+  html .rail-list { padding-inline: 6px; }
+}
+
+/* Align visible logo ink (4px inset) with the conversation avatars. */
+.zalo > header.dock-account { container: account-dock / inline-size; }
+html .dock-account .z-account img { margin-left: 9px; }
+/* Sidebar breakpoint 287px less dock padding and right border. */
+@container account-dock (max-width: 266px) {
+  html .dock-account .z-account img { margin-left: 3px; }
+}
+
+.st-categories { border-top: 1px solid var(--line); border-bottom: 0; margin-top: auto; }
+.dock-brand :is(strong, button) { display: none; }
+#app:has(#sam-tool-view:not(.hidden)) .dock-brand {
+  padding-left: 19px;
+  border-top: 0;
+  align-self: start;
+}
+#app:has(#sam-tool-view:not(.hidden)) .dock-brand :is(strong, b) {
+  display: block; font: 600 12px/16px var(--font-sans);
+}
+#app:has(#sam-tool-view:not(.hidden)) .dock-brand b { font-weight: 500; color: var(--text-2); }
+#app:has(#sam-tool-view:not(.hidden)) .dock-brand button {
+  display: block; margin-left: auto; width: 36px; height: 36px;
+  color: var(--text-2); background: transparent; border: none; border-radius: 8px; cursor: pointer;
+}
+#app:has(#sam-tool-view:not(.hidden)) .dock-brand button:hover { background: var(--bg-raised); }
+#tool-options {
+  inset: auto auto 72px 10px; margin: 0; padding: 12px; border-radius: 12px;
+  background: var(--bg-panel); color: var(--text-1); border: 1px solid var(--line-strong);
+}
+
+/* Liquid Glass */
+.glass-surface,
+html .bottom-nav,
+.st-topbar,
+.st-categories,
+#tool-options,
+html .z-layout aside,
+html .z-layout .z-log,
+html .z-layout .z-chead,
+html .z-layout footer,
+html .tg-dialog {
+  -webkit-backdrop-filter: var(--panel-blur);
+  backdrop-filter: var(--panel-blur);
+}
+.glass-surface { box-shadow: 0 5px 12px #45377812; }
+.st-card,
+.note-card,
+.unified-item,
+.modal,
+#tool-options,
+html .tg-dialog,
+html .tg-ctx-menu,
+html .telegram .tg-list-actions,
+html .zalo .sig-mentions {
+  border-radius: 16px;
+  border-color: var(--line);
+  box-shadow: var(--card-shadow);
+}
+html .rail-actions #btn-theme {
+  flex: none;
+  width: 36px;
+  height: 46px;
+  padding: 0;
+  gap: 0;
+}
+html .rail-actions #btn-theme > svg { width: 18px; height: 18px; }
+html .rail-actions .rail-btn:hover:not(.active, [aria-pressed="true"]),
+html .qq-list button:hover:not([aria-current]),
+html .zalo :is(.z-acts button:not(.z-exit), .z-chips button, .z-chead .z-icon, .z-file, .z-tools > button, .tg-sidebar-menu summary, .tg-picker button):hover:not(:disabled),
+html .telegram .tg-choose:hover {
+  background: var(--bg-raised);
 }

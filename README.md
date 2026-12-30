@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="" width="100%" />
+<img src="assets/banner.svg" alt="Sam Messenger — giao diện Liquid Glass sáng và tối trên macOS Apple Silicon" width="100%" />
 
 <h1>Sam Messenger</h1>
 
-[![Download DMG](https://img.shields.io/badge/Download-v0.2.9_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg)
+[![Download DMG](https://img.shields.io/badge/Download-v0.2.10_.dmg-5E8BFF?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg)
 [![macOS Apple Silicon](https://img.shields.io/badge/macOS_12%2B-Apple_Silicon-0B0D10?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=181C23)](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Tauri_v2-5E8BFF?style=for-the-badge&logo=rust&logoColor=FFFFFF&labelColor=181C23)](https://tauri.app)
 [![SQLCipher](https://img.shields.io/badge/At--rest-SQLCipher_%2B_AES--256--GCM-1B2C4E?style=for-the-badge&logo=sqlite&logoColor=7AA6FF&labelColor=181C23)](#-mô-hình-bảo-mật)
@@ -32,7 +32,14 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 
 </div>
 
-## Có gì mới trong v0.2.9
+## Có gì mới trong v0.2.10
+
+- **Giao diện Liquid Glass** với bề mặt kính sáng, viền băng và điểm nhấn xanh trên các màn hình chat tích hợp.
+- **Chuyển Light/Dark** bằng nút trăng hoặc mặt trời nằm trước nút **+** trên dock; lựa chọn được lưu lại cho lần mở sau.
+- **Dock** sửa lỗi logo Sam Messenger chồng lên nội dung dock.
+- **Signal** bỏ SamUNC (trợ lý AI cục bộ) khỏi giao diện và sửa lỗi xóa tin nhắn Signal ở máy này.
+
+## Những thay đổi đã phát hành trong v0.2.9
 
 - **Sam Messenger** là tên mới của ứng dụng. Logo S xanh xuất hiện phía trên ô tìm hội thoại và trên biểu tượng app macOS.
 - **Giao diện industrial** dùng nền graphite, đường chia màu thép và điểm nhấn xanh. Các tab tài khoản và nút tiện ích nằm chung một hàng dưới cùng, có số tin chưa đọc và hỗ trợ kéo để đổi thứ tự tab. Nhấn `⌘K` để tìm hội thoại.
@@ -41,7 +48,6 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 ## Những thay đổi đã phát hành trong v0.2.8
 
 - **Signal** hiển thị tiến độ, MB/s và thời gian còn lại khi gửi tệp. Thời hạn chờ được tính theo tiến độ. Nếu mạng gián đoạn, ứng dụng thử tiếp tục từ vị trí máy chủ xác nhận trong cùng phiên tải. Thoát ứng dụng sẽ kết thúc phiên.
-- **[SamUNC cho Signal](#samunc)** gom các tin liên tiếp của cùng người để trả lời một lần, kiểm tra câu lặp và hỗ trợ cấu hình từng nhóm. Mặc định tắt.
 - **Telegram** hỗ trợ kéo tệp vào khung chat và kiểm tra thời gian tự xóa trước khi gửi yêu cầu. **WhatsApp và Signal** chuyển ghi âm qua tệp riêng, giảm sao chép dữ liệu trong bộ nhớ.
 - **Sam-Tool** đọc đúng số tiền có số 0 ở đầu, kiểm tra giới hạn 18 chữ số và độ dài mật khẩu, xóa nội dung khỏi giao diện khi đóng công cụ.
 - **Bảo mật** giới hạn nguồn gọi lệnh nội bộ trên macOS, lược bỏ chi tiết lỗi thô khỏi log Signal và cập nhật bốn gói Rust có phiên bản bị rút.
@@ -88,8 +94,8 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
       Giao diện dùng <code>DocumentFragment</code>, lưu đệm hội thoại và tải trước khi rê chuột. Signal có hàng đợi gửi riêng.
     </td>
     <td width="50%" valign="top">
-      <h4>🎨 Giao diện industrial</h4>
-      Nền graphite, đường chia màu thép và điểm nhấn xanh trên các màn hình chat tích hợp. Kéo-thả, <code>⌘V</code> dán ảnh, trình xem album với dock zoom/xoay nổi dưới đáy.
+      <h4>🎨 Giao diện Liquid Glass</h4>
+      Bề mặt kính sáng, viền băng và điểm nhấn xanh trên các màn hình chat tích hợp, có chuyển Light/Dark và ghi nhớ lựa chọn. Kéo-thả, <code>⌘V</code> dán ảnh, trình xem album với dock zoom/xoay nổi dưới đáy.
     </td>
   </tr>
 </table>
@@ -102,20 +108,11 @@ Zalo · Telegram · Signal · WhatsApp · Messenger · QQ Mail · Ghi chú · 11
 | :--- | :--- | :--- |
 | **Zalo** | `zalux-r` · Rust | QR tự xoay vòng · chat 1-1 & nhóm · trả lời trích dẫn · thu hồi / xóa · reaction · sticker / GIF · gửi nhiều tệp · voice E2EE · nhãn phân loại · bình chọn · nhắc hẹn · danh thiếp · VietQR · kho nội dung · ẩn hội thoại bằng PIN |
 | **Telegram** | `grammers` · MTProto | QR + 2FA · Folders · Topics · Poll & Quiz · dịch tin nhắn · chuyển tiếp ẩn nguồn / ẩn chú thích (kiểu Nicegram) · hẹn giờ gửi · Saved Messages & GIFs · Cloud Drafts · Auto-Delete · quản lý phiên · Stories · tìm toàn cục · phát media mã hóa |
-| **Signal** | `presage` + `libsignal` · sidecar | Liên kết QR · chuyển lịch sử · @tag · biên nhận · GroupsV2 · bình chọn · sticker · ghi âm · Stories · tin tự hủy và xem một lần · tự kết nối lại · SamUNC |
+| **Signal** | `presage` + `libsignal` · sidecar | Liên kết QR · chuyển lịch sử · @tag · biên nhận · GroupsV2 · bình chọn · sticker · ghi âm · Stories · tin tự hủy và xem một lần · tự kết nối lại |
 | **WhatsApp** | `wa-rs` · Multi-Device | QR Multi-Device · đồng bộ + nhập `.txt`/`.zip` · reaction · sửa & thu hồi · chuyển tiếp · tìm kiếm · voice PTT · poll · tự hủy 24h/7d/90d · ghim / lưu trữ / chưa đọc · chặn · quản lý nhóm |
 | **Messenger** | WebView cô lập | `messenger.com` chạy riêng từng hồ sơ — đủ E2EE, gửi/nhận, ảnh/video, poll; **không có quyền IPC** vào app |
 | **QQ Mail** | `qqmail-cli` | Đọc thư 2 cột ngay trong app, lọc thư mục / chưa đọc / tiêu đề, mã ủy quyền nằm trong macOS Keychain |
 | **Ghi chú** | Rust + `SQLCipher` | Tiêu đề nhập tự do, chỉnh sửa, tìm kiếm, sao chép và xóa, mã hóa cục bộ |
-
-<a id="samunc"></a>
-### SamUNC cho Signal
-
-1. Chạy dịch vụ AI cục bộ riêng trên máy. Worker yêu cầu API tương thích OpenAI tại `http://127.0.0.1:18179/v1/chat/completions` và model `huihui-qwen3-8b-v2`. Chỉ dùng dịch vụ bạn tin cậy vì nó nhận nội dung và ngữ cảnh hội thoại.
-2. Trong Signal, chọn **Bật** trên thanh SamUNC. Bot có thể đánh dấu đã đọc và gửi tin hoặc sticker bằng tài khoản của bạn. Khi bật, bot kiểm tra tối đa 10 tin gần nhất của nhóm ưu tiên hoặc hội thoại đầu tiên, kể cả nhóm. Sau đó bot theo dõi chat riêng và các nhóm đã cấu hình.
-3. Trong nhóm, chọn **SamUNC** để đặt chế độ khi được nhắc tên, khi được trả lời, tự động, ưu tiên hoặc tắt. Bạn có thể chỉnh cách trả lời riêng cho các nhóm thường.
-
-**Điều khiển bằng tin nhắn** cần tệp `samunc-control-group` trong hồ sơ Signal, chứa mã nhóm nội bộ `group-` cùng 64 ký tự hex. Tệp được đọc khi worker khởi động. Chỉ tin nhắn văn bản độc lập `on` hoặc `off` từ chính tài khoản của bạn trong nhóm đã chỉ định mới có hiệu lực. Thành viên nhóm thấy tin này. Khi tắt, worker vẫn nghe lệnh nếu ứng dụng đang chạy và Signal có kết nối. Lệnh `off` hủy lượt đang chờ, không thu hồi tin đã gửi. Sau khi thoát, SamUNC mặc định tắt ở lần mở tiếp theo.
 
 <details>
 <summary><b>🧰 Sam-Tool — 117 tiện ích, 10 nhóm</b></summary>
@@ -190,8 +187,8 @@ Hồ sơ và dữ liệu tài khoản được lưu riêng ngoài gói ứng d�
 ## 📦 Cài đặt
 
 
-1. Tải [**Sam-Messenger_0.2.9_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg) cho Apple Silicon (macOS 12 trở lên). [Trang phát hành](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.9) có kèm [tệp SHA-256](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.9/Sam-Messenger_0.2.9_aarch64.dmg.sha256).
-2. Thoát Sam Messenger, mở DMG và kéo **Sam Messenger.app** vào **Applications**. Chọn thay thế khi được hỏi. Bản nâng cấp dùng lại hồ sơ, ghi chú và cấu hình SamUNC hiện có.
+1. Tải [**Sam-Messenger_0.2.10_aarch64.dmg**](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg) cho Apple Silicon (macOS 12 trở lên). [Trang phát hành](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/tag/v0.2.10) có kèm [tệp SHA-256](https://github.com/samsamkitty/Sam-All-in-One-Messenger/releases/download/v0.2.10/Sam-Messenger_0.2.10_aarch64.dmg.sha256).
+2. Thoát Sam Messenger, mở DMG và kéo **Sam Messenger.app** vào **Applications**. Chọn thay thế khi được hỏi. Bản nâng cấp dùng lại hồ sơ, ghi chú hiện có.
 
 > [!NOTE]
 > Ứng dụng được ký ad hoc và chưa qua công chứng Apple.
@@ -222,7 +219,7 @@ npm audit
 npm run tauri build
 ```
 
-**482 bài kiểm thử đã qua** trong đợt kiểm tra v0.2.8, gồm 60 backend, 58 Signal, 13 SamUNC với model cục bộ, 308 Zalo App, 38 Zalo Core và 5 Sam-Tool. Các lệnh mặc định ở trên chỉ chạy một phần. Đợt thử dùng dữ liệu giả và hàng đợi mô phỏng, bỏ qua 8 bài Zalo App cần tài khoản thật.
+**482 bài kiểm thử đã qua** trong đợt kiểm tra v0.2.8, gồm 60 backend, 58 Signal, 308 Zalo App, 38 Zalo Core và 5 Sam-Tool. Các lệnh mặc định ở trên chỉ chạy một phần. Đợt thử dùng dữ liệu giả và hàng đợi mô phỏng, bỏ qua 8 bài Zalo App cần tài khoản thật.
 
 Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` rồi `npm run tauri build` — Tauri tự ký và notarize.
 
@@ -248,7 +245,6 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 │   └── sam_tools.ts        # 117 tiện ích
 ├── signal-worker/          # sidecar Signal (sam-signal)
 │   ├── src/{main,groups,media,transfer,upload}.rs
-│   ├── src/{samunc,samunc_switch,group_ai,banter,vietnamese}.rs
 │   └── vendor/libsignal-service-rs/  # bản vá cooldown 429 theo thành viên nhóm
 └── src-tauri/              # backend Rust (Tauri v2)
     ├── build.rs            # build sam-signal, đóng gói qqmail-cli
@@ -270,8 +266,9 @@ Có chứng chỉ Apple Developer ID? Đặt `APPLE_SIGNING_IDENTITY`, `APPLE_ID
 
 | Phiên bản | Điểm chính |
 | :--- | :--- |
+| **0.2.10** | Giao diện Liquid Glass, chuyển Light/Dark trước nút **+** và lưu lựa chọn, sửa lỗi logo chồng trong dock, bỏ SamUNC khỏi Signal và sửa lỗi xóa tin nhắn Signal ở máy này. |
 | **0.2.9** | Tên và logo Sam Messenger, giao diện industrial, tab tài khoản dưới cùng và ghi chú có thể sửa với tiêu đề tự đặt. |
-| **0.2.8** | Tải tệp Signal có tiến độ và tiếp tục khi mạng gián đoạn, SamUNC tùy chọn, kéo thả Telegram, cải thiện ghi âm, Sam-Tool và kiểm tra quyền IPC. |
+| **0.2.8** | Tải tệp Signal có tiến độ và tiếp tục khi mạng gián đoạn, kéo thả Telegram, cải thiện ghi âm, Sam-Tool và kiểm tra quyền IPC. |
 | **0.2.7** | Gợi ý @ trong nhóm trên bốn nền tảng, đồng bộ WhatsApp, mở liên kết Telegram và sửa lỗi gửi ảnh, video. |
 | **0.2.6** | Signal tải song song hai tệp, tự kết nối lại và giải phóng DB khi app thoát đột ngột. Cập nhật giao diện chat và Sam-Tool. |
 | **0.2.5** | Bổ sung **cooldown HTTP 429 theo từng thành viên nhóm** ngay trong `libsignal-service-rs` (`signal-worker/vendor/libsignal-service-rs`, tuân thủ `Retry-After` `PT600S`, bỏ qua thành viên đang cooldown mà không spam `get_pre_key` hay làm kẹt nhóm) · dừng retry mù 500ms khi dính `RateLimitExceeded` |

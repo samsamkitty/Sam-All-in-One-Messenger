@@ -156,10 +156,6 @@ export class NativeChatView {
   private seq = 0;
   private alive = true;
   private ready = false;
-  private samuncAll = false;
-  private samuncPriority = "";
-  private groupModes = new Map<string, {mode:string; style:string; status:string}>();
-  private modeNames = new Map([["off","Tắt"],["mention","Khi được @tag"],["reply","Khi được trả lời"],["auto","Tự động"],["priority","Ưu tiên · Bật cùng SamUNC"]]);
   private timer = 0;
   private wakePoll?: () => void;
   private typingTimer = 0;
@@ -319,22 +315,22 @@ export class NativeChatView {
           <button type="submit">Xác nhận</button>
         </form>
       </div>
-      <div class="z-layout" hidden>
+      <header class="dock-account">
+        <div class="z-account">
+          <img src="/sam-messenger.svg" width="34" height="34" alt="">
+          <div class="z-account-label">
+            <h1>Messenger</h1>
+            <span></span>
+          </div>
+        </div>
+        <div class="z-acts">
+          ${wa ? '<button class="z-refresh wa-sync-chat" type="button" aria-label="Đồng bộ chat">Đồng bộ chat</button>'
+            : '<button class="z-refresh" title="Đồng bộ hội thoại" aria-label="Đồng bộ hội thoại">↻</button>'}
+          <button class="z-exit" title="Đăng xuất ${brand}" aria-label="Đăng xuất">⏻</button>
+        </div>
+      </header>
+      <div class="chat-shell"><div class="z-layout" hidden>
         <aside>
-          <header>
-            <div class="z-account">
-              <img src="/sam-messenger.svg" width="34" height="34" alt="">
-              <div class="z-account-label">
-                <h1>Sam Messenger</h1>
-                <span></span>
-              </div>
-            </div>
-            <div class="z-acts">
-              ${wa ? '<button class="z-refresh wa-sync-chat" type="button" aria-label="Đồng bộ chat">Đồng bộ chat</button>'
-                : '<button class="z-refresh" title="Đồng bộ hội thoại" aria-label="Đồng bộ hội thoại">↻</button>'}
-              <button class="z-exit" title="Đăng xuất ${brand}" aria-label="Đăng xuất">⏻</button>
-            </div>
-          </header>
           <label class="z-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" placeholder="Tìm hội thoại" aria-label="Tìm cuộc trò chuyện" aria-keyshortcuts="Meta+k Control+k">
             <kbd aria-hidden="true">⌘K</kbd>
@@ -414,6 +410,7 @@ export class NativeChatView {
             <div class="z-hint"><kbd>Enter</kbd> gửi · <kbd>⇧</kbd><kbd>Enter</kbd> xuống dòng</div>
           </footer>
         </article>
+      </div>
       </div>
       <div class="z-error" role="alert" hidden></div>`;
     renderChatIcons(this.root);
@@ -551,36 +548,6 @@ export class NativeChatView {
       }
     }
     if (platform === "signal") {
-      const ai = node("button", "samunc-toggle", "SamUNC");
-      ai.hidden = true;
-      ai.onclick = () => this.samuncDialog();
-      this.get(".z-chead").append(ai);
-      const groupBar = node("div","samunc-group","");
-      groupBar.hidden = true;
-      groupBar.setAttribute("role","status");
-      const stop = node("button","","Tắt");
-      stop.onclick = async () => {
-        const id = this.current;
-        if (!this.groupModes.has(id)) return;
-        stop.disabled = true;
-        try { await this.setGroupBot(id,"off",this.groupModes.get(id)!.style); }
-        catch (e) { this.error(e); }
-        finally { stop.disabled = false; }
-      };
-      groupBar.append(node("span","",""),stop);
-      this.get(".z-chead").after(groupBar);
-      const banner = node("div", "samunc-status", "");
-      banner.hidden = true;
-      banner.setAttribute("role", "status");
-      const off = node("button", "", "Bật");
-      off.onclick = async () => {
-        off.disabled = true;
-        try { await this.call("samuncSet", {input:this.samuncAll ? false : "all"}); }
-        catch (e) { this.error(e); }
-        finally { off.disabled = false; }
-      };
-      banner.append(node("span", "", ""), off);
-      this.get(".z-list").before(banner);
       const archive = node("button", "", "Lưu trữ");
       archive.dataset.filter = "archived";
       this.get(".z-chips").append(archive);
@@ -868,26 +835,8 @@ export class NativeChatView {
             this.get(".z-login img").removeAttribute("src");
             this.get(".z-layout").hidden = false;
             void this.refresh(true);
-            if (this.platform === "signal") this.updateSamunc();
             if (this.platform === "whatsapp") void this.syncWaGroups();
           } else if(event==="zSync"){this.extra?.progressEvent(data);
-          } else if (event === "samuncPriority" && this.platform === "signal") {
-            if (this.groupModes.get(this.samuncPriority)?.mode === "priority") this.groupModes.delete(this.samuncPriority);
-            this.samuncPriority = data.id || "";
-            if (data.id) this.groupModes.set(data.id,{mode:"priority",style:"",status:data.active ? "Đang theo dõi" : "Chờ bật SamUNC"});
-            this.updateSamunc();
-          } else if (event === "samuncGroup" && this.platform === "signal") {
-            const settings = this.groupModes.get(data.id);
-            if (settings) {
-              settings.status = data.status;
-              if (data.id === this.current) this.updateSamunc();
-            }
-          } else if (event === "samunc" && this.platform === "signal") {
-            this.samuncAll = data.enabled === true;
-            const name = data.id && this.threads.find(t => t.id === data.id)?.name;
-            const tracked = this.groupModes.get(data.id);
-            if (tracked?.mode === "priority") tracked.status = data.status;
-            this.updateSamunc(name ? name + " · " + data.status : data.status);
           } else if (event === "signalHistory") {
             this.syncInfo(data);
           } else if (event === "waProgress") {
@@ -1024,10 +973,6 @@ export class NativeChatView {
     }
     clearTimeout(this.typingTimer);
     this.ready = false;
-    this.samuncAll = false;
-    this.samuncPriority = "";
-    this.groupModes.clear();
-    if (this.platform === "signal") this.updateSamunc();
     this.clearWaHistory();
     this.waResults.clear();
     this.waRequested.clear();
@@ -1297,7 +1242,6 @@ export class NativeChatView {
             Number(!!b.pinned) - Number(!!a.pinned) || b.lastTs - a.lastTs,
         );
         this.list();
-        if (this.platform === "signal" && this.samuncPriority) this.updateSamunc();
         this.notify();
         if (!detail && (remote || (this.platform !== "zalo" && !this.recent.size))) void this.preloadHistory(this.threads,gen);
       }
@@ -2041,7 +1985,6 @@ export class NativeChatView {
       this.clearTelegramSelection();
     }
     this.current = id;
-    if (this.platform === "signal") this.updateSamunc();
     const archived = this.platform === "whatsapp" && id.startsWith("export:");
     if (this.platform === "whatsapp") {
       this.clearWaHistory();
@@ -2777,13 +2720,33 @@ export class NativeChatView {
         }
       } else {
         await this.call(op,{id,detail:{ts:m.ts},...options});
-        if (op === "delete" && this.current === id) {
+        if ((op === "delete" || op === "signalDeleteLocal") && this.current === id) {
           this.messages = this.messages.filter(row => row.ts !== m.ts);
           this.renderMessages(false,false,this.messages.length);
         }
       }
       this.recent.delete(id);
       await this.refresh(false);
+    };
+    const confirmDelete = (title: string, op: string) => {
+      const confirmation = this.telegramDialog(title);
+      const button = node("button", "", "Xóa tin");
+      button.onclick = async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+          await mutate(op);
+          confirmation.dialog.close();
+        } catch (error) {
+          confirmation.content.querySelector('[role="alert"]')?.remove();
+          const status = node("div", "edit-error", String(error));
+          status.setAttribute("role", "alert");
+          confirmation.content.append(status);
+        } finally {
+          button.disabled = false;
+        }
+      };
+      confirmation.content.append(button);
     };
     action("Trả lời",() => this.setReply(m));
     if (selectedText || m.text) action("Sao chép",() => navigator.clipboard.writeText(selectedText || m.text));
@@ -2809,6 +2772,9 @@ export class NativeChatView {
     }
     if (this.platform === "telegram" && this.threads.find(thread => thread.id === id)?.kind === "channel")
       action("Bình luận",() => this.telegramThread(id,m.mid!,"Bình luận",true));
+    if (this.platform === "signal" && msgId) {
+      action("Xóa ở máy này", () => confirmDelete("Xóa tin nhắn ở máy này?", "signalDeleteLocal"), true);
+    }
     if (m.from === "me") {
       if (m.text && m.editable !== false) action("Sửa",() => {
         const editor = this.telegramDialog("Sửa tin nhắn");
@@ -2858,15 +2824,11 @@ export class NativeChatView {
         editor.content.append(input,error,save);
         input.focus();
       });
-      action("Xóa",() => {
-        const confirmation = this.telegramDialog("Xóa tin nhắn cho mọi người?");
-        const button = node("button","","Xóa tin");
-        button.onclick = () => {
-          confirmation.dialog.close();
-          void mutate(this.platform === "telegram" ? "tgDelete" : this.platform === "whatsapp" ? "waDelete" : "delete").catch(e => this.error(e));
-        };
-        confirmation.content.append(button);
-      }, true);
+      if (this.platform !== "signal" || (msgId && Date.now() - m.ts < 24 * 60 * 60 * 1000)) {
+        const op = this.platform === "telegram" ? "tgDelete" : this.platform === "whatsapp" ? "waDelete" : "delete";
+        const label = this.platform === "signal" ? "Xóa cho mọi người" : "Xóa";
+        action(label, () => confirmDelete("Xóa tin nhắn cho mọi người?", op), true);
+      }
     }
     this.showContextMenu(event, menu);
   }
@@ -3086,102 +3048,6 @@ export class NativeChatView {
     qInput.focus();
   }
 
-  private updateSamunc(status?: string) {
-    const active = this.samuncAll;
-    const button = this.get(".samunc-toggle");
-    const chat = this.threads.find(t => t.id === this.current);
-    button.hidden = !this.ready || !chat?.group;
-    button.textContent = "SamUNC";
-    button.setAttribute("aria-pressed", "false");
-    const group = this.groupModes.get(this.current);
-    const groupBar = this.get(".samunc-group");
-    groupBar.hidden = !group;
-    if (group) {
-      button.setAttribute("aria-pressed",String(active));
-      this.get(".samunc-group span").textContent = "SamUNC · " + this.modeNames.get(group.mode) + " · " + (active ? group.status : "Chờ bật SamUNC");
-    }
-    const bar = this.get(".samunc-status");
-    bar.hidden = !this.ready;
-    bar.classList.toggle("enabled", active);
-    const toggle = this.get(".samunc-status button");
-    toggle.textContent = active ? "Tắt" : "Bật";
-    toggle.setAttribute("aria-pressed", String(active));
-    toggle.setAttribute("aria-label", "SamUNC quét chat đầu tiên và tự trả lời chat riêng");
-    bar.title = this.samuncPriority ? "Bật chat riêng và nhóm ưu tiên. SamUNC đọc 10 tin mới nhất của nhóm và xử lý ngay tin đến." : "Khi bật, SamUNC đọc tối đa 10 tin ở hội thoại đầu tiên, kể cả nhóm, và trả lời nếu tin cuối của người khác. Sau đó tự trả lời chat riêng. Tắt khi thoát app.";
-    const label = this.get(".samunc-status span");
-    if (this.samuncPriority) {
-      const name = this.threads.find(t => t.id === this.samuncPriority)?.name || "Nhóm ưu tiên";
-      const state = this.groupModes.get(this.samuncPriority)?.status;
-      toggle.setAttribute("aria-label", "SamUNC · Chat riêng và nhóm ưu tiên " + name);
-      label.textContent = "SamUNC · Chat riêng + " + name + " · " + (active ? state || "Đang theo dõi" : "Đã tắt");
-    } else if (!active || status || !label.textContent) {
-      label.textContent = active ? "SamUNC · Chat riêng" + (status ? " · " + status : "") : "SamUNC · Quét chat đầu (kể cả nhóm) + tự trả lời chat riêng";
-    }
-  }
-
-  private async setGroupBot(id:string, mode:string, style:string) {
-    await this.call("samuncSet",{id,input:{mode,style}});
-    if (mode === "off") this.groupModes.delete(id);
-    else this.groupModes.set(id,{mode,style,status:mode === "priority" ? (this.samuncAll ? "Đang theo dõi" : "Chờ bật SamUNC") : mode === "auto" ? "Nhắn trực tiếp · chờ 6 giây" : "Sẵn sàng"});
-    this.updateSamunc();
-  }
-
-  private groupBotDialog(chat: Thread) {
-    const id = chat.id;
-    const settings = this.groupModes.get(id);
-    const key = "samunc.style." + this.profile + "." + id;
-    const {dialog,content} = this.telegramDialog("SamUNC · " + (chat.name || "Nhóm Signal"));
-    const mode = node("select","","");
-    mode.setAttribute("aria-label","Chế độ trả lời");
-    for (const [value,name] of this.modeNames) mode.add(new Option(name,value));
-    mode.value = settings?.mode || "off";
-    const hint = node("p","","");
-    const descriptions: Record<string,string> = {
-      priority:"Theo dõi một nhóm cùng công tắc SamUNC. Thay nhóm ưu tiên trước đó. Đọc tối đa 10 tin và soạn ngay khi người khác nhắn. Tắt công tắc chung sẽ dừng nhóm này.",
-      off:"Không đọc tin nhóm bằng AI và không tự gửi.",
-      mention:"Chỉ trả lời khi thành viên @tag anh trong tin nhắn.",
-      reply:"Chỉ trả lời khi thành viên trích dẫn tin của anh.",
-      auto:"Bot trả lời cả tin anh gửi trong nhóm mà không cần gọi tên. Mọi thành viên đều thấy câu trả lời. Với tin của người khác, SamUNC tự quyết định khi nào cần trả lời."
-    };
-    const style = node("textarea","","");
-    style.rows = 3;
-    style.maxLength = 240;
-    style.placeholder = "Ví dụ: Xưng mình, gọi mọi người là bạn, vui vẻ và ngắn gọn.";
-    style.setAttribute("aria-label","Tính cách riêng của nhóm");
-    try { style.value = (settings?.mode === "priority" ? undefined : settings?.style) ?? localStorage.getItem(key) ?? ""; }
-    catch { style.value = settings?.style || ""; }
-    const save = node("button","primary","");
-    const error = node("p","","");
-    const render = () => {
-      hint.textContent = descriptions[mode.value];
-      style.disabled = mode.value === "priority";
-      save.textContent = mode.value === "off" ? "Lưu và tắt" : !this.samuncAll ? "Lưu · chờ bật SamUNC" : "Lưu và bật tự trả lời";
-    };
-    mode.onchange = render;
-    render();
-    save.onclick = async () => {
-      const selected = mode.value, persona = style.value.trim();
-      save.disabled = true;
-      try {
-        await this.setGroupBot(id,selected,persona);
-        try { if (selected !== "priority") localStorage.setItem(key,persona); }
-        catch { this.error("Đã áp dụng, nhưng không lưu được tính cách trên máy."); }
-        dialog.close();
-      } catch (e) { error.textContent = String(e); save.disabled = false; }
-    };
-    const timing = node("p","","Gom tin riêng từng người. Sau 6 giây không có tin mới từ người đó, bot trả lời một lần. Dùng tối đa 20 tin văn bản gồm cả ngữ cảnh. Giới hạn 1 câu mỗi 30 giây và 3 câu mỗi 5 phút. Mở lại app sẽ tắt bot và giữ tính cách.");
-    timing.hidden = mode.value === "priority";
-    mode.addEventListener("change",()=>{ timing.hidden = mode.value === "priority"; });
-    content.append(mode,hint,node("strong","","Tính cách riêng của nhóm"),style,timing,save,error);
-  }
-
-  private samuncDialog() {
-    const id = this.current;
-    const chat = this.threads.find(t => t.id === id);
-    if (!chat) return;
-    if (chat.group) this.groupBotDialog(chat);
-  }
-
   private signalSendOptions() {
     const { dialog, content } = this.telegramDialog("Tùy chọn gửi Signal");
     const sel = document.createElement("select");
@@ -3371,8 +3237,6 @@ export class NativeChatView {
         leave.disabled = true;
         try {
           await this.call("signalGroupLeave", { id: active.id });
-          this.groupModes.delete(active.id);
-          this.updateSamunc();
           dialog.close();
           void this.refresh(false);
         } catch (e) { status.textContent = String(e); leave.disabled = false; }
