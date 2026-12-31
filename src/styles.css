@@ -1508,3 +1508,25 @@ html .zalo :is(.z-acts button:not(.z-exit), .z-chips button, .z-chead .z-icon, .
 html .telegram .tg-choose:hover {
   background: var(--bg-raised);
 }
+
+/* Opaque overlay surfaces to prevent text bleed-through. */
+:root { --overlay-solid: #fff; }
+:root[data-theme="dark"] { --overlay-solid: #101a30; }
+html .zalo .zt-panel,
+html .zalo .z-directory-panel,
+html .zt-popup,
+html .zt-notice,
+html .tg-dialog,
+html .tg-ctx-menu,
+html .zalo .sig-mentions,
+html .telegram .tg-list-actions,
+html .telegram .dock-account details.tg-sidebar-menu .tg-list-actions,
+html .z-error,
+html .z-bot-note,
+html .z-dropzone:not([hidden]),
+html .modal,
+html #tool-options,
+html #shell-error,
+html .rail-btn .sub-idx {
+  background-color: var(--overlay-solid);
+}
